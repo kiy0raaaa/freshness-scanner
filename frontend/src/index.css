@@ -1,4 +1,153 @@
 @import "tailwindcss";
 
-/* Dark mode lewat class "dark" di <html> (diatur oleh tombol tema) */
+/* Dark mode lewat class "dark" di <html> */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Penerapan Color Theory (Split-Complementary Earthy Botanical Palette):
+ * - Dominan 60%  : Warm Alabaster/Cream (#F9F7F2) di Light; Deep Obsidian Moss (#101613) di Dark.
+ * - Primer 30%   : Forest Pine (#32523D, Hue ~142°) di Light; Luminous Sage (#78AD8A) di Dark.
+ * - Sekunder 10% : Split-complementary Warm Ochre (#B89B64 / #DEC38A) & Terracotta (#C25A3C / #EB947A).
+ * Prinsip Dark Mode: permukaan lebih tinggi memiliki lightness lebih tinggi (elevated tonal hierarchy)
+ * dengan saturasi aksen diturunkan secukupnya agar tidak menyilaukan mata dan tetap lolos WCAG AA.
+ */
+:root {
+  --bg: #f9f7f2;
+  --surface-alt: #efece5;
+  --card: #ffffff;
+  --card-subtle: #f5f2eb;
+  --border: #e4dfd4;
+  --border-strong: #d3ccbe;
+  --text: #1c241f;
+  --muted: #5c6860;
+
+  --accent: #32523d;
+  --accent-hover: #284231;
+  --accent-fg: #fdfcf9;
+  --accent-soft: #e9efe9;
+  --accent-italic: #32523d;
+
+  /* Aksen split-complementary hangat (Ochre & Terracotta) */
+  --warm: #b5975c;
+  --warm-fg: #ffffff;
+  --warm-soft: #f6f0e2;
+  --slate-tag: #54697a;
+  --danger: #bf5236;
+  --danger-soft: #fcedea;
+  --danger-border: #efc7bd;
+
+  /* Blok band penuh warna (seperti section sorotan & footer pada desain referensi) */
+  --band-bg: #2f4d3a;
+  --band-card: #ffffff;
+  --band-text: #fdfcf9;
+  --band-muted: #c9d6cd;
+  --band-italic: #dfc48d;
+  --band-border: #3f624c;
+  --footer-bg: #253d2e;
+
+  --shadow-card: 0 4px 20px -2px rgba(28, 36, 31, 0.05), 0 1px 4px -1px rgba(28, 36, 31, 0.04);
+  --shadow-float: 0 10px 30px -6px rgba(28, 36, 31, 0.1);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #101613;
+  --surface-alt: #161e1a;
+  --card: #1b241f;
+  --card-subtle: #141b17;
+  --border: #2a3730;
+  --border-strong: #394a40;
+  --text: #eef2ee;
+  --muted: #98a69d;
+
+  --accent: #78ad8a;
+  --accent-hover: #8bc09d;
+  --accent-fg: #0d1510;
+  --accent-soft: #213228;
+  --accent-italic: #8dc29f;
+
+  --warm: #dec38a;
+  --warm-fg: #1b160a;
+  --warm-soft: #2c2618;
+  --slate-tag: #7a9bb3;
+  --danger: #ee957b;
+  --danger-soft: #361d17;
+  --danger-border: #5c3127;
+
+  /* Blok band di dark mode mempertahankan struktur visual kontras tanpa silau */
+  --band-bg: #1a2d22;
+  --band-card: #131a16;
+  --band-text: #eef3ef;
+  --band-muted: #a6b9ad;
+  --band-italic: #e5ca91;
+  --band-border: #2c4737;
+  --footer-bg: #0c120f;
+
+  --shadow-card: 0 6px 24px -4px rgba(0, 0, 0, 0.35), 0 1px 4px -1px rgba(0, 0, 0, 0.25);
+  --shadow-float: 0 14px 34px -6px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Tipografi aksen editorial italic (serupa kata penekanan di desain referensi) */
+.font-editorial {
+  font-family: "Instrument Serif", "Georgia", "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.card-editorial {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+/* Fokus keyboard yang jelas di kedua tema */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.animate-shake {
+  animation: shake 0.35s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shake,
+  .animate-pulse,
+  .animate-spin {
+    animation-duration: 0.01ms !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.reduce-motion * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

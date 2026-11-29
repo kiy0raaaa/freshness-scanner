@@ -1,7 +1,18 @@
 // src/utils/imageQuality.js
-// Fungsi bantu gambar di sisi browser (canvas).
+// Utilitas gambar sisi klien: kompresi sRGB (<=1600px, JPEG 0.85), thumbnail, dan deteksi stabilitas.
 
-/** Membuka file gambar menjadi elemen <img> beserta URL pratinjaunya. */
+/** Menghitung dimensi baru agar sisi terpanjang <= maxDim tanpa mengubah rasio aspek. */
+export function fitDimensions(width, height, maxDim = 1600) {
+  const longest = Math.max(width, height);
+  if (longest <= maxDim) return { width, height };
+  const scale = maxDim / longest;
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+/** Membuka File gambar menjadi elemen HTMLImageElement dan Object URL. */
 export function fileToImage(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -15,49 +26,118 @@ export function fileToImage(file) {
   });
 }
 
-/** Menggambar area rect (pecahan 0-1) ke canvas persegi, lalu mengembalikan context-nya. */
-function drawCrop(img, rect, size) {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  const sx = rect.x * img.naturalWidth;
-  const sy = rect.y * img.naturalHeight;
-  const sw = rect.w * img.naturalWidth;
-  const sh = rect.h * img.naturalHeight;
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
-  return { canvas, ctx };
+/** Mengonversi HTMLCanvasElement menjadi File JPEG. */
+function canvasToJpegFile(canvas, filename, quality = 0.85) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) reject(new Error("Gagal mengonversi gambar ke JPEG."));
+        else resolve(new File([blob], filename, { type: "image/jpeg" }));
+      },
+      "image/jpeg",
+      quality
+    );
+  });
 }
 
 /**
- * Saran kualitas foto pada area yang ditandai (terlalu gelap / terang / pantulan).
- * Hanya saran awal, bukan penentu hasil.
+ * Mengambil frame dari video atau File/Image, lalu mengecilkan sisi terpanjang ke <= 1600px
+ * (JPEG 0.85) agar upload cepat dari HP tanpa menggeser ruang warna.
  */
-export function analyzeQuality(img, rect) {
-  const hints = [];
-  if (rect.w * img.naturalWidth < 40 || rect.h * img.naturalHeight < 40) {
-    hints.push("Area terlalu kecil. Perbesar kotak agar detail warna terbaca.");
+export async function prepareImageForUpload(source, { maxDim = 1600, quality = 0.85, filename = `scan-${Date.now()}.jpg` } = {}) {
+  let drawable = source;
+  let naturalW = source.videoWidth || source.naturalWidth || source.width;
+  let naturalH = source.videoHeight || source.naturalHeight || source.height;
+  let revokeLater = null;
+
+  if (source instanceof File || source instanceof Blob) {
+    const loaded = await fileToImage(source);
+    drawable = loaded.img;
+    naturalW = loaded.img.naturalWidth;
+    naturalH = loaded.img.naturalHeight;
+    revokeLater = loaded.url;
   }
-  const size = 64;
-  const { ctx } = drawCrop(img, rect, size);
-  const { data } = ctx.getImageData(0, 0, size, size);
-  let sum = 0;
-  let glare = 0;
-  const n = size * size;
-  for (let i = 0; i < data.length; i += 4) {
-    const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-    sum += lum;
-    if (lum > 245) glare++;
+
+  try {
+    const { width, height } = fitDimensions(naturalW, naturalH, maxDim);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(drawable, 0, 0, width, height);
+
+    const uploadFile = await canvasToJpegFile(canvas, filename, quality);
+    const previewUrl = canvas.toDataURL("image/jpeg", 0.85);
+    return { file: uploadFile, previewUrl, width, height, canvas };
+  } finally {
+    if (revokeLater) URL.revokeObjectURL(revokeLater);
   }
-  const mean = sum / n;
-  if (mean < 70) hints.push("Area terlalu gelap. Tambah cahaya atau jangan menutupi kertas dengan bayangan.");
-  if (mean > 215) hints.push("Area terlalu terang. Kurangi cahaya langsung.");
-  if (glare / n > 0.05) hints.push("Ada pantulan cahaya (glare) pada area ini, mungkin dari plastik wadah. Ubah sudut foto.");
-  return hints;
 }
 
-/** Thumbnail kecil (data URL) dari area yang dipindai, untuk riwayat. */
-export function makeThumbnail(img, rect, size = 160) {
-  const { canvas } = drawCrop(img, rect, size);
-  return canvas.toDataURL("image/jpeg", 0.7);
+/** Membuat thumbnail ringkas (data URL) dari gambar atau canvas untuk daftar riwayat. */
+export function makeThumbnailFromSource(source, cropRect, maxSize = 240) {
+  const sw = source.videoWidth || source.naturalWidth || source.width;
+  const sh = source.videoHeight || source.naturalHeight || source.height;
+  if (!sw || !sh) return "";
+
+  const canvas = document.createElement("canvas");
+  if (cropRect) {
+    const rx = Math.max(0, cropRect.x * sw);
+    const ry = Math.max(0, cropRect.y * sh);
+    const rw = Math.max(10, cropRect.w * sw);
+    const rh = Math.max(10, cropRect.h * sh);
+    const fit = fitDimensions(rw, rh, maxSize);
+    canvas.width = fit.width;
+    canvas.height = fit.height;
+    canvas.getContext("2d").drawImage(source, rx, ry, rw, rh, 0, 0, fit.width, fit.height);
+  } else {
+    const fit = fitDimensions(sw, sh, maxSize);
+    canvas.width = fit.width;
+    canvas.height = fit.height;
+    canvas.getContext("2d").drawImage(source, 0, 0, fit.width, fit.height);
+  }
+  return canvas.toDataURL("image/jpeg", 0.72);
+}
+
+/** Mengambil sampel kecil (48x48) dari area crop pada video untuk cek stabilitas & keberadaan warna. */
+export function sampleVideoRegion(video, cropRect, sampleCanvas) {
+  if (!video || !video.videoWidth || !video.videoHeight) return null;
+  const size = 48;
+  const canvas = sampleCanvas || document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const sx = Math.max(0, cropRect.x * video.videoWidth);
+  const sy = Math.max(0, cropRect.y * video.videoHeight);
+  const sw = Math.max(8, cropRect.w * video.videoWidth);
+  const sh = Math.max(8, cropRect.h * video.videoHeight);
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, size, size);
+  return ctx.getImageData(0, 0, size, size).data;
+}
+
+/** Menghitung perbedaan gerak rata-rata dan proporsi piksel berwarna di area viewfinder. */
+export function evaluateStabilityAndColor(prevPixels, currPixels) {
+  if (!currPixels) return { motion: 999, colorfulRatio: 0 };
+  let diffSum = 0;
+  let colorful = 0;
+  const totalPixels = currPixels.length / 4;
+
+  for (let i = 0; i < currPixels.length; i += 4) {
+    const r = currPixels[i];
+    const g = currPixels[i + 1];
+    const b = currPixels[i + 2];
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    const sat = maxC === 0 ? 0 : ((maxC - minC) / maxC) * 255;
+    if (sat >= 28 && maxC >= 25) colorful++;
+
+    if (prevPixels) {
+      diffSum += Math.abs(r - prevPixels[i]) + Math.abs(g - prevPixels[i + 1]) + Math.abs(b - prevPixels[i + 2]);
+    }
+  }
+
+  return {
+    motion: prevPixels ? diffSum / (totalPixels * 3) : 999,
+    colorfulRatio: colorful / totalPixels,
+  };
 }

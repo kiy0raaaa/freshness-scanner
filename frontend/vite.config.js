@@ -4,5 +4,9 @@ import tailwindcss from "@tailwindcss/vite";
 
 // Tailwind v4 dipasang sebagai plugin Vite (tidak perlu tailwind.config.js)
 export default defineConfig({
-    plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss()],
+  test: {
+    environment: "jsdom",
+    globals: false,
+  },
 });

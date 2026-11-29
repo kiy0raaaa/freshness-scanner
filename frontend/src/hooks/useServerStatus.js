@@ -4,23 +4,31 @@
 import { useCallback, useEffect, useState } from "react";
 import { checkHealth } from "../api/scanApi";
 
-export function useServerStatus(intervalMs = 10000) {
+export function useServerStatus(apiUrl, intervalMs = 10000) {
   const [status, setStatus] = useState("checking");
+  const [modelVersion, setModelVersion] = useState(null);
 
-  const check = useCallback(async () => {
-    try {
-      const health = await checkHealth();
-      setStatus(health.model_loaded ? "online" : "no-model");
-    } catch {
-      setStatus("offline");
-    }
-  }, []);
+  const check = useCallback(
+    async (targetUrl) => {
+      try {
+        const health = await checkHealth(targetUrl || apiUrl);
+        setModelVersion(health.model_version ?? null);
+        setStatus(health.model_loaded ? "online" : "no-model");
+        return health;
+      } catch {
+        setModelVersion(null);
+        setStatus("offline");
+        return null;
+      }
+    },
+    [apiUrl]
+  );
 
   useEffect(() => {
     check();
-    const id = setInterval(check, intervalMs);
+    const id = setInterval(() => check(), intervalMs);
     return () => clearInterval(id);
   }, [check, intervalMs]);
 
-  return { status, check };
+  return { status, modelVersion, check };
 }

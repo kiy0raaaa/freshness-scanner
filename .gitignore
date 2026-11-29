@@ -11,8 +11,9 @@ dist/
 # Environment
 .env
 
-# Dataset foto (ukuran besar, simpan terpisah)
+# Dataset & model terlatih pengguna (ukuran besar, simpan terpisah)
 backend/dataset/
+backend/models/
 
 # Editor / OS
 .DS_Store
