@@ -1,103 +1,112 @@
 // src/components/UploadArea.jsx
-// Area unggah: drag-and-drop, tombol kamera, dan tombol galeri.
+// Area unggah: kamera langsung, kamera bawaan (fallback), galeri, dan drag-and-drop.
 
 import { useRef, useState } from "react";
+import CameraCapture from "./CameraCapture";
+import Icon from "./Icon";
 
 export default function UploadArea({ onFileSelected, disabled }) {
-    const cameraRef = useRef(null);
-    const galleryRef = useRef(null);
-    const [dragging, setDragging] = useState(false);
+  const nativeCameraRef = useRef(null);
+  const galleryRef = useRef(null);
+  const [dragging, setDragging] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
-    function handleInputChange(e) {
+  // Kamera langsung hanya jalan di HTTPS/localhost
+  const liveCameraSupported =
+    typeof navigator !== "undefined" &&
+    !!navigator.mediaDevices?.getUserMedia &&
+    typeof window !== "undefined" &&
+    window.isSecureContext;
+
+  function openCamera() {
+    if (liveCameraSupported) setCameraOpen(true);
+    else nativeCameraRef.current?.click(); // fallback: kamera bawaan HP
+  }
+
+  function handleInputChange(e) {
     const file = e.target.files?.[0];
     if (file) onFileSelected(file);
-    e.target.value = ""; // supaya foto yang sama bisa dipilih lagi
-    }
+    e.target.value = "";
+  }
 
-    function handleDrop(e) {
+  function handleDrop(e) {
     e.preventDefault();
     setDragging(false);
     if (disabled) return;
     const file = e.dataTransfer.files?.[0];
     if (file) onFileSelected(file);
-    }
+  }
 
-    return (
-    <div
+  return (
+    <>
+      <div
         onDragOver={(e) => {
-        e.preventDefault();
-        if (!disabled) setDragging(true);
+          e.preventDefault();
+          if (!disabled) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        className={`rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
-        dragging
-            ? "border-violet-500 bg-violet-50"
-            : "border-slate-300 bg-slate-50"
+        className={`rounded-2xl border-2 border-dashed p-6 text-center transition-colors sm:p-10 ${
+          dragging
+            ? "border-violet-500 bg-violet-50 dark:bg-violet-950"
+            : "border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50"
         }`}
-    >
-        <svg
-        className="mx-auto h-12 w-12 text-slate-400"
-        fill="none"
-        viewBox="0 0 24 24"
-        strokeWidth="1.5"
-        stroke="currentColor"
-        aria-hidden="true"
-        >
-        <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
-        />
-        </svg>
+      >
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300">
+          <Icon name="upload" className="h-7 w-7" />
+        </div>
 
-        <p className="mt-4 font-medium text-slate-700">
-        Seret foto kertas indikator ke sini
+        <p className="mt-4 text-lg font-semibold text-slate-800 dark:text-slate-100">
+          Foto makanan beserta kertas indikator
         </p>
-        <p className="mt-1 text-sm text-slate-500">
-        atau gunakan tombol di bawah (JPEG / PNG, maks. 10 MB)
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Seret foto ke sini, atau ambil langsung (JPEG / PNG, maks. 10 MB)
         </p>
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
-        <button
+          <button
             type="button"
             disabled={disabled}
-            onClick={() => cameraRef.current?.click()}
-            className="rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white shadow hover:bg-violet-700 disabled:opacity-50"
-        >
+            onClick={openCamera}
+            className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white shadow hover:bg-violet-700 disabled:opacity-50"
+          >
+            <Icon name="camera" />
             Buka Kamera / Ambil Foto
-        </button>
-        <button
+          </button>
+          <button
             type="button"
             disabled={disabled}
             onClick={() => galleryRef.current?.click()}
-            className="rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-        >
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+          >
+            <Icon name="image" />
             Pilih dari Galeri
-        </button>
+          </button>
         </div>
 
-        <p className="mt-5 text-xs text-slate-500">
-        Tips: letakkan kertas indikator tepat di tengah foto dengan cahaya
-        merata, tanpa bayangan atau pantulan.
-        </p>
+        <ul className="mx-auto mt-6 max-w-md space-y-1 text-left text-xs text-slate-500 dark:text-slate-400">
+          <li>• Kertas antosianin harus terlihat jelas di dalam foto (tidak tertutup makanan).</li>
+          <li>• Hindari pantulan cahaya dari plastik atau penutup wadah.</li>
+          <li>• Gunakan cahaya merata, jarak sekitar 15-20 cm.</li>
+        </ul>
 
-        {/* Input tersembunyi. capture="environment" membuka kamera belakang di HP */}
-        <input
-        ref={cameraRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={handleInputChange}
-        className="hidden"
+        <input ref={nativeCameraRef} type="file" accept="image/*" capture="environment" onChange={handleInputChange} className="hidden" />
+        <input ref={galleryRef} type="file" accept="image/jpeg,image/png" onChange={handleInputChange} className="hidden" />
+      </div>
+
+      {cameraOpen && (
+        <CameraCapture
+          onClose={() => setCameraOpen(false)}
+          onCapture={(file) => {
+            setCameraOpen(false);
+            onFileSelected(file);
+          }}
+          onFallback={() => {
+            setCameraOpen(false);
+            nativeCameraRef.current?.click();
+          }}
         />
-        <input
-        ref={galleryRef}
-        type="file"
-        accept="image/jpeg,image/png"
-        onChange={handleInputChange}
-        className="hidden"
-        />
-    </div>
-    );
+      )}
+    </>
+  );
 }

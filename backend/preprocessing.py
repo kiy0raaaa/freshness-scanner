@@ -40,6 +40,20 @@ def extract_roi(img, ratio=0.5):
     return img[y1:y1 + roi_h, x1:x1 + roi_w]
 
 
+def crop_normalized(img, x, y, w, h):
+    """
+    Memotong area kertas indikator yang ditandai pengguna di frontend.
+    x, y, w, h berupa pecahan 0-1 terhadap lebar/tinggi gambar asli.
+    Dipakai karena foto berisi makanan + wadah, bukan hanya kertas indikator.
+    """
+    H, W = img.shape[:2]
+    x1, y1 = max(0, int(round(x * W))), max(0, int(round(y * H)))
+    x2, y2 = min(W, int(round((x + w) * W))), min(H, int(round((y + h) * H)))
+    if (x2 - x1) < 10 or (y2 - y1) < 10:
+        raise ValueError("Area kertas indikator terlalu kecil. Perbesar kotak seleksi.")
+    return img[y1:y2, x1:x2]
+
+
 def bgr_to_hsv(roi_bgr):
     """Konversi ROI dari BGR ke HSV."""
     return cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2HSV)

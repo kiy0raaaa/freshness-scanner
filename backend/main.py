@@ -10,19 +10,20 @@ Dokumentasi interaktif otomatis: http://localhost:8000/docs
 
 import logging
 import os
+from typing import Optional
 from contextlib import asynccontextmanager
 
 import cv2
 import joblib
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 # Fungsi dari skrip preprocessing yang sudah ada (preprocessing.py)
-from preprocessing import bgr_to_hsv, compute_features, extract_roi
+from preprocessing import bgr_to_hsv, compute_features, crop_normalized, extract_roi
 
 logger = logging.getLogger("freshness-api")
 logging.basicConfig(level=logging.INFO)
@@ -146,14 +147,22 @@ def decode_image(raw: bytes) -> np.ndarray:
     return img
 
 
-def run_prediction(img_bgr: np.ndarray) -> dict:
-    """ROI -> HSV -> fitur -> prediksi model. Dijalankan di threadpool."""
+def run_prediction(img_bgr: np.ndarray, crop=None) -> dict:
+    """
+    (crop area kertas) -> ROI tengah -> HSV -> fitur -> prediksi model.
+    Dijalankan di threadpool.
+    """
+    if crop is not None:
+        img_bgr = crop_normalized(img_bgr, *crop)
     roi = extract_roi(img_bgr, ROI_RATIO)
     hsv = bgr_to_hsv(roi)
     features = compute_features(hsv)          # [mean_h, mean_s, std_h, std_s]
-    skala = int(state["model"].predict(features.reshape(1, -1))[0])
+
+    model = state["model"]
+    X = features.reshape(1, -1)
+    skala = int(model.predict(X)[0])
     info = SCALE_INFO[skala]
-    return {
+    result = {
         "skala": skala,
         "label": info["label"],
         "color_code": info["color_code"],
@@ -161,6 +170,14 @@ def run_prediction(img_bgr: np.ndarray) -> dict:
         "action_recommendation": info["action_recommendation"],
         "hue_val": round(float(features[0]), 2),
     }
+    # Tingkat keyakinan model (jika modelnya mendukung predict_proba)
+    if hasattr(model, "predict_proba"):
+        proba = model.predict_proba(X)[0]
+        result["confidence"] = round(float(proba.max()), 4)
+        result["probabilities"] = {
+            str(int(c)): round(float(p), 4) for c, p in zip(model.classes_, proba)
+        }
+    return result
 
 
 # ----------------------------------------------------------------------------
@@ -173,8 +190,15 @@ async def health():
 
 
 @app.post("/api/scan")
-async def scan(file: UploadFile = File(...)):
-    """Menerima foto indikator (JPEG/PNG), mengembalikan skala kesegaran."""
+async def scan(
+    file: UploadFile = File(...),
+    # Area kertas indikator (pecahan 0-1 dari gambar). Opsional.
+    crop_x: Optional[float] = Form(None),
+    crop_y: Optional[float] = Form(None),
+    crop_w: Optional[float] = Form(None),
+    crop_h: Optional[float] = Form(None),
+):
+    """Menerima foto (JPEG/PNG) + area kertas indikator, mengembalikan skala kesegaran."""
     # 400: validasi file
     if file.content_type not in ALLOWED_TYPES:
         raise HTTPException(status_code=400, detail="Format file harus JPEG atau PNG.")
@@ -190,12 +214,26 @@ async def scan(file: UploadFile = File(...)):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+    # Validasi area crop (semua field harus ada, atau tidak sama sekali)
+    crop = None
+    values = [crop_x, crop_y, crop_w, crop_h]
+    if any(v is not None for v in values):
+        if any(v is None for v in values):
+            raise HTTPException(status_code=400, detail="Data area kertas indikator tidak lengkap.")
+        x, y, w, h = values
+        if not (0 <= x <= 1 and 0 <= y <= 1 and 0 < w <= 1 and 0 < h <= 1
+                and x + w <= 1.001 and y + h <= 1.001):
+            raise HTTPException(status_code=400, detail="Area kertas indikator tidak valid.")
+        crop = (x, y, w, h)
+
     # 500: masalah di sisi server
     if state["model"] is None:
         raise HTTPException(status_code=500, detail="Model belum termuat di server.")
 
     try:
-        data = await run_in_threadpool(run_prediction, img)
+        data = await run_in_threadpool(run_prediction, img, crop)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception:
         logger.exception("Prediksi gagal")
         raise HTTPException(status_code=500, detail="Terjadi kesalahan saat memproses gambar.")

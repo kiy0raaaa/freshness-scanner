@@ -1,1 +1,4 @@
 @import "tailwindcss";
+
+/* Dark mode lewat class "dark" di <html> (diatur oleh tombol tema) */
+@custom-variant dark (&:where(.dark, .dark *));
