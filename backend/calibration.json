@@ -1,0 +1,332 @@
+{
+  "version": "2026-12-12",
+  "created_at": "2026-12-12T18:01:02+00:00",
+  "source": "default-literature",
+  "ladder_source": "literature",
+  "class_column": "label_kesegaran",
+  "scale_map": {
+    "Segar": 5,
+    "Mulai Menurun": 3,
+    "Basi": 1
+  },
+  "color_space": "CIELAB D65; u = h_deg + 360 bila h_deg < 100",
+  "ladder": {
+    "1": 140.4,
+    "2": 182.3,
+    "3": 275.2,
+    "4": 313.1,
+    "5": 369.4
+  },
+  "boundaries": {
+    "1|2": 161.35,
+    "2|3": 228.75,
+    "3|4": 294.15,
+    "4|5": 341.25
+  },
+  "classes": {
+    "5": {
+      "skala": 5,
+      "label": "Segar",
+      "hex": "#D81B60",
+      "rgb": [
+        216,
+        27,
+        96
+      ],
+      "L": 47.28,
+      "a": 70.78,
+      "b": 11.7,
+      "C": 71.74,
+      "h_deg": 9.39,
+      "u": 369.4,
+      "source": "default-literature"
+    },
+    "4": {
+      "skala": 4,
+      "label": "Cukup Segar",
+      "hex": "#8A2BE2",
+      "rgb": [
+        138,
+        43,
+        226
+      ],
+      "L": 42.19,
+      "a": 69.84,
+      "b": -74.76,
+      "C": 102.31,
+      "h_deg": 313.05,
+      "u": 313.1,
+      "source": "default-literature"
+    },
+    "3": {
+      "skala": 3,
+      "label": "Kualitas Menurun",
+      "hex": "#1E88E5",
+      "rgb": [
+        30,
+        136,
+        229
+      ],
+      "L": 55.62,
+      "a": 5.0,
+      "b": -55.02,
+      "C": 55.25,
+      "h_deg": 275.19,
+      "u": 275.2,
+      "source": "default-literature"
+    },
+    "2": {
+      "skala": 2,
+      "label": "Basi",
+      "hex": "#00897B",
+      "rgb": [
+        0,
+        137,
+        123
+      ],
+      "L": 51.06,
+      "a": -34.65,
+      "b": -1.39,
+      "C": 34.68,
+      "h_deg": 182.3,
+      "u": 182.3,
+      "source": "default-literature"
+    },
+    "1": {
+      "skala": 1,
+      "label": "Tidak Layak Konsumsi",
+      "hex": "#2E7D32",
+      "rgb": [
+        46,
+        125,
+        50
+      ],
+      "L": 46.28,
+      "a": -40.26,
+      "b": 33.32,
+      "C": 52.26,
+      "h_deg": 140.38,
+      "u": 140.4,
+      "source": "default-literature"
+    }
+  },
+  "thresholds": {
+    "c_min": 30.0,
+    "dab_max": 24.0,
+    "max_std_ab": 9.0,
+    "skin_max": 0.1,
+    "rect_min": 0.8,
+    "L_min": 30.0,
+    "glare_L": 97.0,
+    "glare_C": 8.0,
+    "glare_max": 0.05,
+    "conf_min": 0.35,
+    "stable_frames": 5,
+    "rearm_missing_s": 1.5,
+    "rearm_index_delta": 0.5,
+    "blur_var_min": 60.0,
+    "wb_neutral_c": 25.0,
+    "wb_conf_penalty": 0.8
+  },
+  "validation": {
+    "n_samples": 339,
+    "accuracy_bounds": 0.7257,
+    "loo_accuracy": 0.6844,
+    "loo_accuracy_pm1": 0.9587,
+    "confusion": {
+      "1": {
+        "1": 77,
+        "3": 21,
+        "5": 6
+      },
+      "3": {
+        "1": 31,
+        "3": 29,
+        "5": 21
+      },
+      "5": {
+        "1": 8,
+        "3": 20,
+        "5": 126
+      }
+    },
+    "adjacent_deltaE": [
+      {
+        "antara": [
+          "Basi",
+          "Mulai Menurun"
+        ],
+        "skala": [
+          1,
+          3
+        ],
+        "dE_ab": 5.18,
+        "terpisah": false
+      },
+      {
+        "antara": [
+          "Mulai Menurun",
+          "Segar"
+        ],
+        "skala": [
+          3,
+          5
+        ],
+        "dE_ab": 7.33,
+        "terpisah": false
+      }
+    ]
+  },
+  "csv_observed": {
+    "n_samples": 339,
+    "classes": {
+      "Segar": {
+        "skala": 5,
+        "n": 154,
+        "n_real": 15,
+        "L": 28.93,
+        "a": 4.1,
+        "b": -6.51,
+        "C": 7.69,
+        "h_deg": 302.23,
+        "u": 302.23,
+        "C_p5": 2.04,
+        "iqr_a": 5.36,
+        "iqr_b": 8.28
+      },
+      "Mulai Menurun": {
+        "skala": 3,
+        "n": 81,
+        "n_real": 7,
+        "L": 72.81,
+        "a": -3.05,
+        "b": -8.11,
+        "C": 8.67,
+        "h_deg": 249.42,
+        "u": 249.42,
+        "C_p5": 7.1,
+        "iqr_a": 7.27,
+        "iqr_b": 5.99
+      },
+      "Basi": {
+        "skala": 1,
+        "n": 104,
+        "n_real": 8,
+        "L": 75.27,
+        "a": -8.16,
+        "b": -8.97,
+        "C": 12.12,
+        "h_deg": 227.7,
+        "u": 227.7,
+        "C_p5": 5.37,
+        "iqr_a": 3.62,
+        "iqr_b": 5.01
+      }
+    },
+    "ladder": {
+      "1": 227.7,
+      "3": 249.42,
+      "5": 302.23
+    },
+    "boundaries": {
+      "1|3": 246.56,
+      "3|5": 259.56
+    },
+    "c_min_formula": 25.0,
+    "dab_max_formula": 27.6,
+    "accuracy_bounds": 0.7257,
+    "loo_accuracy": 0.6844,
+    "loo_accuracy_pm1": 0.9587,
+    "confusion": {
+      "1": {
+        "1": 77,
+        "3": 21,
+        "5": 6
+      },
+      "3": {
+        "1": 31,
+        "3": 29,
+        "5": 21
+      },
+      "5": {
+        "1": 8,
+        "3": 20,
+        "5": 126
+      }
+    },
+    "adjacent_deltaE": [
+      {
+        "antara": [
+          "Basi",
+          "Mulai Menurun"
+        ],
+        "skala": [
+          1,
+          3
+        ],
+        "dE_ab": 5.18,
+        "terpisah": false
+      },
+      {
+        "antara": [
+          "Mulai Menurun",
+          "Segar"
+        ],
+        "skala": [
+          3,
+          5
+        ],
+        "dE_ab": 7.33,
+        "terpisah": false
+      }
+    ],
+    "inconsistencies": [
+      "semua kelas punya C* 7.7-12.1 < c_min 25.0: gerbang chroma akan menolak sampel CSV-nya sendiri",
+      "jarak antar kelas skala 1-3 (dE_ab=5.18) < dab_max 27.6: kelas saling tumpang tindih",
+      "jarak antar kelas skala 3-5 (dE_ab=7.33) < dab_max 27.6: kelas saling tumpang tindih"
+    ]
+  },
+  "isotonic_tvbn": {
+    "n": 475,
+    "points": [
+      [
+        100.8,
+        18.45
+      ],
+      [
+        420.3,
+        30.27
+      ]
+    ]
+  },
+  "sisa_waktu_jam": {
+    "Segar": {
+      "4": 96.0,
+      "25": 25.0
+    },
+    "Mulai Menurun": {
+      "4": 48.0,
+      "25": 9.0
+    },
+    "Basi": {
+      "4": 0.0,
+      "25": 0.0
+    }
+  },
+  "flags": {
+    "missing_classes": [
+      2,
+      4
+    ],
+    "low_sample_classes": [],
+    "buffer_rows_excluded": 300,
+    "csv_max_chroma": 12.12,
+    "freshness_palette_changed": true,
+    "blur_var_min_source": "assumed-default",
+    "inconsistencies": [
+      "semua kelas punya C* 7.7-12.1 < c_min 25.0: gerbang chroma akan menolak sampel CSV-nya sendiri",
+      "jarak antar kelas skala 1-3 (dE_ab=5.18) < dab_max 27.6: kelas saling tumpang tindih",
+      "jarak antar kelas skala 3-5 (dE_ab=7.33) < dab_max 27.6: kelas saling tumpang tindih"
+    ]
+  }
+}

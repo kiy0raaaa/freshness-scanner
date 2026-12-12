@@ -1,0 +1,425 @@
+"""
+indicator_gate.py
+Gerbang deteksi kertas indikator antosianin (Tahap B, spec §5.2) + klasifikasi skala 1-5.
+
+Menggantikan pipeline HSV + model RandomForest/k-NN (spec §5.4).
+
+Dasar riset
+-----------
+Antosianin berubah struktur menurut pH: merah (pH 1-3, kation flavilium) -> ungu/violet (pH 4-6)
+-> kebiruan (pH 6-8) -> hijau (pH >= 9). Makanan yang membusuk melepas amina volatil basa
+(TVB-N, TMA, NH3) sehingga pH kertas indikator naik dan warnanya bergeser merah -> ungu ->
+biru -> hijau. Sumber: Kossyvaki et al. 2022, Polymers
+(https://boa.unimib.it/retrieve/a8794656-9262-4e82-ba61-76e3aff7b6e4/Kossyvaki-2022-Polymers-VoR.pdf).
+
+Warna diukur di ruang CIELAB D65 (sudut hue monoton), BUKAN RGB/HSV mentah: RGB tidak
+berkorelasi baik dengan pH, sedangkan hue monoton (paten US 9,787,815 & 9,445,749;
+PMC5539506). Variasi antar-ponsel adalah sumber galat terbesar, jadi cincin netral di sekitar
+kertas dipakai sebagai referensi white balance (koreksi von Kries) — rujukan PMC5539506.
+
+Semua ambang dibaca dari `backend/calibration.json` (hasil `tools/calibrate.py`), tidak ada
+angka yang di-hardcode di modul ini kecuali konstanta struktur yang disebut eksplisit di spec
+(luas 4-90 % frame, ROI inti 60 %, cincin 12-20 % lebar kotak).
+"""
+
+from __future__ import annotations
+
+import bisect
+import json
+import math
+import os
+import time
+from typing import Any, Dict, Optional, Tuple
+
+import cv2
+import numpy as np
+
+# --- Konstanta struktur gerbang (spec §5.2) ---------------------------------
+MAX_WORK_DIM = 720          # gambar diperkecil agar segmentasi cepat (proporsional)
+MIN_SIDE_PX = 12            # minimal 12 px per sisi kotak kertas
+AREA_MIN = 0.04             # luas komponen 4-90 % frame
+AREA_MAX = 0.90
+RING_WIDTH_RATIO = 0.16     # cincin white balance 12-20 % lebar kotak
+ROI_CORE_RATIO = 0.60       # ROI inti 60 % dari kotak kertas
+MIN_RING_PIXELS = 50        # cincin harus punya cukup piksel untuk dianggap netral
+
+# Rasio piksel kulit YCrCb (spec §5.2 Tahap B.5a)
+SKIN_CR = (133, 173)
+SKIN_CB = (77, 127)
+
+FACE_IOU_MAX = 0.10         # veto wajah bila IoU kotak wajah vs kotak kertas > 0,1
+
+_CASCADE_PATH = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+
+
+# ---------------------------------------------------------------------------
+# Konversi warna (identik dengan tools/calibrate.py agar parity JS/Python terjaga)
+# ---------------------------------------------------------------------------
+def _linearize(c: np.ndarray) -> np.ndarray:
+    """sRGB 0-255 -> linear 0-1 (kompanding)."""
+    c = c / 255.0
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def bgr_to_lab(img_bgr: np.ndarray) -> np.ndarray:
+    """BGR (0-255) -> CIELAB D65 (L* 0-100, a*/b* +-127). Vektorisasi, sama dengan OpenCV."""
+    r = _linearize(np.asarray(img_bgr[..., 2], dtype=np.float64))
+    g = _linearize(np.asarray(img_bgr[..., 1], dtype=np.float64))
+    b = _linearize(np.asarray(img_bgr[..., 0], dtype=np.float64))
+
+    x = 0.4124564 * r + 0.3575761 * g + 0.1804375 * b
+    y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b
+    z = 0.0193339 * r + 0.1191920 * g + 0.9503041 * b
+    xn, yn, zn = 0.95047, 1.0, 1.08883
+
+    delta = (6.0 / 29.0) ** 3
+    denom = 3.0 * (6.0 / 29.0) ** 2
+
+    def f(t: np.ndarray) -> np.ndarray:
+        return np.where(t > delta, np.cbrt(t), t / denom + 4.0 / 29.0)
+
+    fx, fy, fz = f(x / xn), f(y / yn), f(z / zn)
+    L = 116.0 * fy - 16.0
+    a = 500.0 * (fx - fy)
+    b_star = 200.0 * (fy - fz)
+    return np.stack([L, a, b_star], axis=-1)
+
+
+def lab_to_srgb255(L: float, a: float, b: float) -> Tuple[int, int, int]:
+    """CIELAB D65 -> sRGB 0-255 (kebalikan bgr_to_lab)."""
+    fy = (L + 16.0) / 116.0
+    fx = fy + a / 500.0
+    fz = fy - b / 200.0
+
+    delta = (6.0 / 29.0) ** 3
+    denom = 3.0 * (6.0 / 29.0) ** 2
+
+    def finv(t: float) -> float:
+        t3 = t ** 3
+        return t3 if t3 > delta else denom * (t - 4.0 / 29.0)
+
+    x = finv(fx) * 0.95047
+    y = finv(fy) * 1.0
+    z = finv(fz) * 1.08883
+
+    r = 3.2404542 * x - 1.5371385 * y - 0.4985314 * z
+    g = -0.9692660 * x + 1.8760108 * y + 0.0415560 * z
+    b2 = 0.0556434 * x - 0.2040259 * y + 1.0572252 * z
+
+    def gamma(c: float) -> int:
+        c = min(1.0, max(0.0, c))
+        v = 12.92 * c if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055
+        return int(round(min(1.0, max(0.0, v)) * 255.0))
+
+    return gamma(r), gamma(g), gamma(b2)
+
+
+def lab_hue(a: float, b: float) -> float:
+    """Sudut hue CIELAB dalam derajat [0, 360)."""
+    return math.degrees(math.atan2(b, a)) % 360.0
+
+
+def unwrap_hue(h_deg: float) -> float:
+    """Buka lompatan 0/360 (merah antosianin ada di sekitar 0/360) -> tangga monoton (K8)."""
+    return h_deg + 360.0 if h_deg < 100.0 else h_deg
+
+
+def clamp(value: float, low: float = 0.0, high: float = 1.0) -> float:
+    return max(low, min(high, value))
+
+
+def color_name(h_deg: float, chroma: float) -> str:
+    """Nama warna Indonesia dari h deg + C* (bukan HSV 0-179)."""
+    if chroma < 10.0:
+        return "abu-abu"
+    h = h_deg % 360.0
+    if h < 15.0 or h >= 340.0:
+        return "merah muda"
+    if h < 45.0:
+        return "merah"
+    if h < 70.0:
+        return "jingga"
+    if h < 100.0:
+        return "kuning"
+    if h < 160.0:
+        return "hijau"
+    if h < 205.0:
+        return "toska"
+    if h < 295.0:
+        return "biru"
+    if h < 340.0:
+        return "ungu"
+    return "merah muda"
+
+
+def _iou(box_a: Tuple[float, float, float, float],
+         box_b: Tuple[float, float, float, float]) -> float:
+    """Intersection over Union dua kotak (x, y, w, h)."""
+    ax, ay, aw, ah = box_a
+    bx, by, bw, bh = box_b
+    x1, y1 = max(ax, bx), max(ay, by)
+    x2, y2 = min(ax + aw, bx + bw), min(ay + ah, by + bh)
+    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    union = aw * ah + bw * bh - inter
+    return inter / union if union > 0 else 0.0
+
+
+# ---------------------------------------------------------------------------
+# Pemuat kalibrasi
+# ---------------------------------------------------------------------------
+REQUIRED_KEYS = ("classes", "ladder", "boundaries", "thresholds", "version")
+
+_CACHE: Dict[str, Any] = {"path": None, "mtime": None, "gate": None}
+
+
+def load_calibration(path: str) -> dict:
+    """Membaca calibration.json dan memvalidasi kunci wajib."""
+    with open(path, "r", encoding="utf-8-sig") as fh:
+        cal = json.load(fh)
+    missing = [k for k in REQUIRED_KEYS if k not in cal]
+    if missing:
+        raise ValueError(f"calibration.json tidak lengkap, kunci hilang: {missing}")
+    return cal
+
+
+class IndicatorGate:
+    """Gerbang + klasifikasi. Satu instance memegang satu tabel kalibrasi."""
+
+    def __init__(self, calibration: dict):
+        self.cal = calibration
+        self.th = calibration["thresholds"]
+        self.classes = {int(k): v for k, v in calibration["classes"].items()}
+        # Urutkan kelas menurut u menaik agar batas u monoton (tangga §5.1)
+        self.order = sorted(self.classes, key=lambda k: self.classes[k]["u"])
+        self.uladder = [float(self.classes[k]["u"]) for k in self.order]
+        self.bounds = sorted(float(v) for v in calibration["boundaries"].values())
+        if len(self.bounds) != len(self.order) - 1:
+            raise ValueError("Jumlah batas kelas tidak cocok dengan jumlah kelas.")
+        # Batas luar (ekstrapolasi simetris) untuk perhitungan margin keyakinan
+        self.ext_bounds = [2.0 * self.uladder[0] - self.bounds[0]] + list(self.bounds) + \
+                          [2.0 * self.uladder[-1] - self.bounds[-1]]
+        self._cascade = self._load_cascade()
+
+    @staticmethod
+    def _load_cascade():
+        try:
+            cascade = cv2.CascadeClassifier(_CASCADE_PATH)
+            return cascade if not cascade.empty() else None
+        except Exception:  # pragma: no cover - bergantung berkas OpenCV
+            return None
+
+    # -- klasifikasi (§5.1) ---------------------------------------------------
+    def classify(self, u: float) -> Tuple[int, int]:
+        idx = bisect.bisect_right(self.bounds, u)
+        idx = max(0, min(idx, len(self.order) - 1))
+        return self.order[idx], idx
+
+    def index_continuous(self, u: float) -> float:
+        pts = list(zip(self.order, self.uladder))
+        if len(pts) == 1:
+            return float(pts[0][0])
+        if u <= pts[0][1]:
+            return float(pts[0][0])
+        if u >= pts[-1][1]:
+            return float(pts[-1][0])
+        for (k0, u0), (k1, u1) in zip(pts, pts[1:]):
+            if u0 <= u <= u1:
+                t = 0.0 if u1 == u0 else (u - u0) / (u1 - u0)
+                return k0 + t * (k1 - k0)
+        return float(pts[-1][0])
+
+    def _margin(self, u: float, idx: int) -> float:
+        """Jarak u ke batas kelas terdekat dibagi setengah lebar kelas (§5.1)."""
+        low, high = self.ext_bounds[idx], self.ext_bounds[idx + 1]
+        half = max(1e-6, (high - low) / 2.0)
+        return min(u - low, high - u) / half
+
+    # -- hasil ---------------------------------------------------------------
+    def _reject(self, reason: str, L: Optional[float] = None, glare: Optional[float] = None,
+                wb_ok: Optional[bool] = None,
+                paper_box: Optional[dict] = None) -> dict:
+        return {
+            "accepted": False,
+            "reason": reason,
+            "quality": {
+                "L": None if L is None else round(L, 2),
+                "glare": None if glare is None else round(glare, 4),
+                "wb_ok": wb_ok,
+            },
+            "paper_box": paper_box,
+            "calibration": {"version": self.cal.get("version"), "source": self.cal.get("source")},
+        }
+
+    # -- analisis utama (§5.2 Tahap B) ---------------------------------------
+    def analyze(self, frame_bgr: np.ndarray) -> dict:
+        t0 = time.perf_counter()
+        th = self.th
+
+        if frame_bgr is None or frame_bgr.ndim != 3:
+            return self._reject("no_paper")
+        H0, W0 = frame_bgr.shape[:2]
+        if H0 < MIN_SIDE_PX or W0 < MIN_SIDE_PX:
+            return self._reject("no_paper")
+
+        # Perkecil proporsional agar segmentasi cepat (koordinat tetap ternormalisasi)
+        scale = 1.0
+        if max(H0, W0) > MAX_WORK_DIM:
+            scale = MAX_WORK_DIM / float(max(H0, W0))
+        if scale < 1.0:
+            img = cv2.resize(frame_bgr,
+                             (max(1, int(round(W0 * scale))), max(1, int(round(H0 * scale)))),
+                             interpolation=cv2.INTER_AREA)
+        else:
+            img = frame_bgr
+        H, W = img.shape[:2]
+
+        lab = bgr_to_lab(img)
+        Lc, ac, bc = lab[..., 0], lab[..., 1], lab[..., 2]
+        Cc = np.hypot(ac, bc)
+
+        # 1. Kualitas (global) -------------------------------------------------
+        frame_L = float(np.median(Lc))
+        glare = float(((Lc > th["glare_L"]) & (Cc < th["glare_C"])).mean())
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        blur_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+        if frame_L < th["L_min"]:
+            return self._reject("too_dark", L=frame_L, glare=glare)
+        if glare > th["glare_max"]:
+            return self._reject("glare", L=frame_L, glare=glare)
+        if blur_var < th["blur_var_min"]:
+            return self._reject("blurry", L=frame_L, glare=glare)
+
+        # 2. Segmentasi kertas -------------------------------------------------
+        mask = (Cc >= th["c_min"]).astype(np.uint8) * 255
+        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if not contours:
+            return self._reject("no_paper", L=frame_L, glare=glare)
+
+        cnt = max(contours, key=cv2.contourArea)
+        area = float(cv2.contourArea(cnt))
+        bx, by, bw, bh = cv2.boundingRect(cnt)
+        frame_area = float(H * W)
+        area_ratio = area / frame_area
+        rect = area / float(bw * bh) if bw and bh else 0.0
+        if (bw < MIN_SIDE_PX or bh < MIN_SIDE_PX or area_ratio < AREA_MIN
+                or area_ratio > AREA_MAX or rect < th["rect_min"]):
+            return self._reject("no_paper", L=frame_L, glare=glare)
+
+        # 3. White balance cincin di luar kertas -------------------------------
+        ring = max(2, int(round(RING_WIDTH_RATIO * bw)))
+        x0, y0 = max(0, bx - ring), max(0, by - ring)
+        x1, y1 = min(W, bx + bw + ring), min(H, by + bh + ring)
+        rmask = np.zeros((H, W), dtype=bool)
+        rmask[y0:y1, x0:x1] = True
+        rmask[by:by + bh, bx:bx + bw] = False
+        ring_pixels = img[rmask]
+        wb_ok = False
+        gains = np.ones(3, dtype=np.float64)
+        if ring_pixels.shape[0] >= MIN_RING_PIXELS:
+            ring_mean = ring_pixels.astype(np.float64).mean(axis=0)  # B, G, R
+            ring_lab = bgr_to_lab(ring_mean.reshape(1, 1, 3))[0, 0]
+            if math.hypot(float(ring_lab[1]), float(ring_lab[2])) < th["wb_neutral_c"]:
+                target = float(ring_mean.mean())
+                if np.all(ring_mean > 1.0):
+                    gains = target / ring_mean
+                    wb_ok = True
+
+        # 4. ROI inti 60 % + keseragaman ---------------------------------------
+        cw = max(2, int(round(ROI_CORE_RATIO * bw)))
+        ch = max(2, int(round(ROI_CORE_RATIO * bh)))
+        rx = bx + (bw - cw) // 2
+        ry = by + (bh - ch) // 2
+        roi = img[ry:ry + ch, rx:rx + cw].astype(np.float64)
+        if wb_ok:
+            roi = np.clip(roi * gains.reshape(1, 1, 3), 0, 255)
+        roi_u8 = roi.astype(np.uint8)
+        roi_lab = bgr_to_lab(roi_u8)
+
+        med_L = float(np.median(roi_lab[..., 0]))
+        med_a = float(np.median(roi_lab[..., 1]))
+        med_b = float(np.median(roi_lab[..., 2]))
+        std_ab = max(float(np.std(roi_lab[..., 1])), float(np.std(roi_lab[..., 2])))
+        box_norm = {"x": round(bx / W, 4), "y": round(by / H, 4),
+                    "w": round(bw / W, 4), "h": round(bh / H, 4)}
+
+        if med_L < th["L_min"]:
+            return self._reject("too_dark", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
+        if std_ab > th["max_std_ab"]:
+            return self._reject("not_uniform", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
+
+        # 5. Veto kulit + wajah ------------------------------------------------
+        ycrcb = cv2.cvtColor(roi_u8, cv2.COLOR_BGR2YCrCb)
+        cr, cb = ycrcb[..., 1], ycrcb[..., 2]
+        skin = ((cr >= SKIN_CR[0]) & (cr <= SKIN_CR[1]) & (cb >= SKIN_CB[0]) & (cb <= SKIN_CB[1]))
+        if float(skin.mean()) > th["skin_max"]:
+            return self._reject("skin", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
+        if self._face_overlaps(img, (bx, by, bw, bh)):
+            return self._reject("face", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
+
+        # 6. Di dalam tangga? --------------------------------------------------
+        h_deg = lab_hue(med_a, med_b)
+        u = unwrap_hue(h_deg)
+        med_C = math.hypot(med_a, med_b)
+        skala, idx = self.classify(u)
+        proto = self.classes[skala]
+        dab = math.hypot(med_a - float(proto["a"]), med_b - float(proto["b"]))
+        if med_C < th["c_min"] or dab > th["dab_max"]:
+            return self._reject("out_of_palette", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
+
+        # 7. Keyakinan + klasifikasi akhir -------------------------------------
+        index = self.index_continuous(u)
+        conf = clamp(1.0 - dab / th["dab_max"]) * clamp(self._margin(u, idx) / 0.5)
+        if not wb_ok:
+            conf *= th["wb_conf_penalty"]
+        if conf < th["conf_min"]:
+            return self._reject("low_confidence", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
+
+        r8, g8, b8 = lab_to_srgb255(med_L, med_a, med_b)
+        return {
+            "accepted": True,
+            "reason": None,
+            "skala": skala,
+            "label": proto["label"],
+            "index": round(index, 2),
+            "confidence": round(conf, 4),
+            "color": {
+                "hex": "#{:02X}{:02X}{:02X}".format(r8, g8, b8),
+                "rgb": [r8, g8, b8],
+                "lab": [round(med_L, 2), round(med_a, 2), round(med_b, 2)],
+                "h_deg": round(h_deg, 2),
+                "chroma": round(med_C, 2),
+                "name": color_name(h_deg, med_C),
+            },
+            "quality": {"L": round(med_L, 2), "glare": round(glare, 4), "wb_ok": wb_ok},
+            "paper_box": box_norm,
+            "calibration": {"version": self.cal.get("version"), "source": self.cal.get("source")},
+            "processing_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+
+    def _face_overlaps(self, img_bgr: np.ndarray, paper_box) -> bool:
+        if self._cascade is None:
+            return False
+        try:
+            gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+            faces = self._cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5,
+                                                   minSize=(40, 40))
+        except Exception:  # pragma: no cover
+            return False
+        for (fx, fy, fw, fh) in faces:
+            if _iou((float(fx), float(fy), float(fw), float(fh)), paper_box) > FACE_IOU_MAX:
+                return True
+        return False
+
+
+def get_gate(path: str) -> IndicatorGate:
+    """Memuat (dan meng-cache per mtime) gerbang dari calibration.json."""
+    mtime = os.path.getmtime(path)
+    if _CACHE["gate"] is not None and _CACHE["path"] == path and _CACHE["mtime"] == mtime:
+        return _CACHE["gate"]
+    cal = load_calibration(path)
+    gate = IndicatorGate(cal)
+    _CACHE.update({"path": path, "mtime": mtime, "gate": gate})
+    return gate
