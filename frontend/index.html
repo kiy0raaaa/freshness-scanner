@@ -3,26 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#32523D" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2332523D' stroke-width='2.2'%3E%3Cpath d='M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3'/%3E%3C/svg%3E" />
-    <title>FreshScan — Deteksi Kesegaran Makanan</title>
-    <!-- Font editorial & sans-serif bersih (punya fallback sistem jika offline) -->
+    <meta name="theme-color" content="#d92d14" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d92d14' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate(45 12 12)'%3E%3Cpath d='M1 12c3-4.5 13-4.5 17 0-4 4.5-14 4.5-17 0zM18 12l5-3.5v7z'/%3E%3C/g%3E%3Cg transform='rotate(-45 12 12)'%3E%3Cpath d='M13 12H4'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <title>janganBasi!</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Outfit:wght@300;500&display=swap"
       rel="stylesheet"
     />
     <!-- Terapkan tema sebelum React dimuat supaya tidak berkedip -->
     <script>
       try {
-        var t = localStorage.getItem("theme");
-        if (t === "dark" || ((!t || t === "system") && matchMedia("(prefers-color-scheme: dark)").matches)) {
-          document.documentElement.classList.add("dark");
-        }
-        var rawSettings = localStorage.getItem("freshscan-settings-v1");
-        if (rawSettings) {
-          var parsed = JSON.parse(rawSettings);
+        var t = localStorage.getItem("tema");
+        var prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
+        var resolved = t === "dark" || t === "light" ? t : prefersDark ? "dark" : "light";
+        document.documentElement.dataset.theme = resolved;
+        var raw = localStorage.getItem("freshscan-settings-v1");
+        if (raw) {
+          var parsed = JSON.parse(raw);
           if (parsed && parsed.reduceMotion) document.documentElement.classList.add("reduce-motion");
         }
       } catch (e) {}

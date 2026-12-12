@@ -41,7 +41,7 @@ function sufficiencyBadge(count) {
   };
 }
 
-export default function DatasetPage({ notify, onDatasetUpdated, onModelActivated, serverStatus }) {
+export default function DatasetPage({ notify, onDatasetUpdated, onModelActivated, serverStatus, refreshKey = 0 }) {
   const [stats, setStats] = useState({ counts: {}, total: 0, warnings: [] });
   const [imagesByScale, setImagesByScale] = useState({});
   const [expandedScale, setExpandedScale] = useState(null);
@@ -85,7 +85,7 @@ export default function DatasetPage({ notify, onDatasetUpdated, onModelActivated
   useEffect(() => {
     refreshAll();
     return () => clearInterval(pollRef.current);
-  }, [refreshAll]);
+  }, [refreshAll, refreshKey]);
 
   async function handleUploadFiles(scale, fileList) {
     const files = Array.from(fileList || []).filter((f) =>

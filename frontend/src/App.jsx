@@ -1,30 +1,37 @@
 // src/App.jsx
-// Root aplikasi FreshScan: navigasi tab (Dataset tersembunyi di luar Dev Mode), tema Light/Dark, & footer.
+// Root aplikasi janganBasi!: 5 tab (Beranda/Scan/Riwayat/Tutorial/Settings),
+// tema terang-gelap via data-theme, dan tab Dataset tersembunyi di balik Dev Mode.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Bar from "./components/Bar";
 import DatasetPage from "./components/DatasetPage";
-import HistoryPage from "./components/HistoryPage";
-import Navbar from "./components/Navbar";
-import ScannerCard from "./components/ScannerCard";
+import HistPage from "./components/HistPage";
+import HomePage from "./components/HomePage";
+import ScanPage from "./components/ScanPage";
 import SettingsPage from "./components/SettingsPage";
 import Toast from "./components/Toast";
+import TutorialPage from "./components/TutorialPage";
 import { useDevMode } from "./hooks/useDevMode";
 import { useHistory } from "./hooks/useHistory";
 import { useServerStatus } from "./hooks/useServerStatus";
 import { useSettings } from "./hooks/useSettings";
 import { exportHistoryCsv } from "./utils/exportCsv";
 
-function applyThemeToDocument(theme) {
+function resolveDark(theme) {
   const prefersDark =
     typeof window !== "undefined" &&
     window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  const isDark = theme === "dark" || (theme === "system" && prefersDark);
-  document.documentElement.classList.toggle("dark", isDark);
+  return theme === "dark" || (theme === "system" && !!prefersDark);
+}
+
+function applyTheme(theme) {
+  const isDark = resolveDark(theme);
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
   return isDark;
 }
 
 export default function App() {
-  const [tab, setTab] = useState("scan");
+  const [tab, setTab] = useState("home");
   const { settings, updateSetting, resetSettings } = useSettings();
   const {
     items: history,
@@ -35,7 +42,7 @@ export default function App() {
   } = useHistory(settings.historyLimit);
   const { status: serverStatus, modelVersion, check: retryServer } = useServerStatus(settings.apiUrl);
   const [toast, setToast] = useState(null);
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  const [dark, setDark] = useState(() => resolveDark(settings.theme));
   const [datasetRefreshKey, setDatasetRefreshKey] = useState(0);
   const footerTapRef = useRef({ count: 0, lastAt: 0 });
 
@@ -47,7 +54,7 @@ export default function App() {
     useCallback(
       (enabled) => {
         notify(enabled ? "Mode Pengembang aktif (Dataset dibuka)" : "Mode Pengembang dimatikan");
-        if (!enabled) setTab((cur) => (cur === "dataset" ? "scan" : cur));
+        if (!enabled) setTab((cur) => (cur === "dataset" ? "settings" : cur));
       },
       [notify]
     )
@@ -59,26 +66,37 @@ export default function App() {
     return () => clearTimeout(id);
   }, [toast]);
 
-  // Terapkan tema saat pengaturan atau preferensi sistem berubah
+  // Terapkan tema sebagai atribut data-theme pada <html>
   useEffect(() => {
-    setDark(applyThemeToDocument(settings.theme));
+    setDark(applyTheme(settings.theme));
     if (settings.theme !== "system" || !window.matchMedia) return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => setDark(applyThemeToDocument("system"));
+    const onChange = () => setDark(applyTheme("system"));
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, [settings.theme]);
 
-  // Terapkan preferensi pengurangan animasi ke root dokumen
+  // Kelas pada <body> mengikuti tab aktif (home/scanning) seperti prototipe
   useEffect(() => {
-    document.documentElement.classList.toggle("reduce-motion", !!settings.reduceMotion);
-  }, [settings.reduceMotion]);
+    document.body.classList.toggle("home", tab === "home");
+    document.body.classList.toggle("scanning", tab === "scan");
+    window.scrollTo(0, 0);
+  }, [tab]);
+
+  // Tandai body sebagai "scrolled" untuk efek bilah atas
+  useEffect(() => {
+    const onScroll = () => document.body.classList.toggle("scrolled", window.scrollY > 200);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   function toggleDarkQuick() {
-    updateSetting("theme", dark ? "light" : "dark");
+    const next = applyTheme(settings.theme) ? "light" : "dark";
+    updateSetting("theme", next);
   }
 
-  // Ketuk 5 kali pada teks hak cipta di footer untuk membuka/menutup Mode Pengembang
+  // Ketuk 5 kali pada teks footer untuk membuka/menutup Mode Pengembang
   function handleSecretDevTap() {
     const now = Date.now();
     const prev = footerTapRef.current;
@@ -91,107 +109,75 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[var(--bg)] text-[var(--text)]">
-      <Navbar
+    <div className="root">
+      <Bar
         tab={tab}
         onTabChange={setTab}
         devMode={devMode}
-        historyCount={history.length}
-        serverStatus={serverStatus}
-        modelVersion={modelVersion}
-        onRetryServer={() => {
-          retryServer();
-          notify("Memeriksa koneksi server...");
-        }}
         dark={dark}
-        onToggleDark={toggleDarkQuick}
+        onToggleTheme={toggleDarkQuick}
       />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 pb-20 sm:px-6 md:py-5 md:pb-10">
-        <div className={tab === "scan" ? "block" : "hidden"}>
-          <ScannerCard
-            active={tab === "scan"}
-            devMode={devMode}
-            settings={settings}
-            onSettingChange={updateSetting}
-            onSaveHistory={addHistory}
-            onUpdateHistory={updateHistory}
-            notify={notify}
-            serverStatus={serverStatus}
-            datasetRefreshKey={datasetRefreshKey}
-          />
-        </div>
+      <main>
+        <HomePage hidden={tab !== "home"} onSecretTap={handleSecretDevTap} />
 
-        {tab === "history" && (
-          <HistoryPage
-            items={history}
-            devMode={devMode}
-            onUpdate={updateHistory}
-            onRemove={removeHistory}
-            onClear={clearHistory}
-            onDatasetUpdated={() => setDatasetRefreshKey((k) => k + 1)}
-            notify={notify}
-          />
-        )}
+        <ScanPage
+          hidden={tab !== "scan"}
+          active={tab === "scan"}
+          devMode={devMode}
+          settings={settings}
+          onSettingChange={updateSetting}
+          onSaveHistory={addHistory}
+          onUpdateHistory={updateHistory}
+          notify={notify}
+          serverStatus={serverStatus}
+        />
 
-        {devMode && tab === "dataset" && (
-          <DatasetPage
-            notify={notify}
-            serverStatus={serverStatus}
-            onDatasetUpdated={() => setDatasetRefreshKey((k) => k + 1)}
-            onModelActivated={() => retryServer()}
-          />
-        )}
+        <HistPage
+          hidden={tab !== "hist"}
+          items={history}
+          devMode={devMode}
+          onUpdate={updateHistory}
+          onRemove={removeHistory}
+          onClear={clearHistory}
+          onDatasetUpdated={() => setDatasetRefreshKey((k) => k + 1)}
+          notify={notify}
+        />
 
-        {tab === "settings" && (
-          <SettingsPage
-            settings={settings}
-            devMode={devMode}
-            onDisableDevMode={disableDevMode}
-            onOpenDataset={() => setTab("dataset")}
-            onSettingChange={updateSetting}
-            onResetSettings={resetSettings}
-            serverStatus={serverStatus}
-            modelVersion={modelVersion}
-            onRetryServer={() => {
-              retryServer();
-              notify("Memeriksa koneksi server...");
-            }}
-            historyCount={history.length}
-            onExportCsv={() => exportHistoryCsv(history)}
-            onClearHistory={clearHistory}
-            notify={notify}
-          />
+        <TutorialPage hidden={tab !== "tutorial"} />
+
+        <SettingsPage
+          hidden={tab !== "settings"}
+          settings={settings}
+          devMode={devMode}
+          onDisableDevMode={disableDevMode}
+          onOpenDataset={() => setTab("dataset")}
+          onSettingChange={updateSetting}
+          onResetSettings={resetSettings}
+          serverStatus={serverStatus}
+          modelVersion={modelVersion}
+          onRetryServer={() => {
+            retryServer();
+            notify("Memeriksa koneksi server...");
+          }}
+          historyCount={history.length}
+          onExportCsv={() => exportHistoryCsv(history)}
+          onClearHistory={clearHistory}
+          notify={notify}
+        />
+
+        {devMode && (
+          <section id="dataset" hidden={tab !== "dataset"}>
+            <DatasetPage
+              notify={notify}
+              serverStatus={serverStatus}
+              refreshKey={datasetRefreshKey}
+              onDatasetUpdated={() => setDatasetRefreshKey((k) => k + 1)}
+              onModelActivated={() => retryServer()}
+            />
+          </section>
         )}
       </main>
-
-      {/* Footer editorial gaya referensi */}
-      <footer className="mb-14 border-t border-[var(--band-border)] bg-[var(--footer-bg)] text-[var(--band-text)] md:mb-0">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-6 sm:flex-row sm:items-center sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FDFCF9] text-xs font-extrabold text-[#253D2E]">
-              fs
-            </div>
-            <div className="leading-none">
-              <p className="text-sm font-bold tracking-tight">freshscan</p>
-              <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.15em] opacity-75">
-                Indikator Antosianin
-              </p>
-            </div>
-          </div>
-
-          <p className="text-xs text-[var(--band-muted)]">
-            Pindai lebih cerdas. Kurangi limbah pangan bersama spektrum warna alami.
-          </p>
-
-          <p
-            onClick={handleSecretDevTap}
-            className="select-none text-[11px] text-[var(--band-muted)]"
-          >
-            © 2026 FreshScan • Proyek FMIPA UGM
-          </p>
-        </div>
-      </footer>
 
       <Toast toast={toast} />
     </div>

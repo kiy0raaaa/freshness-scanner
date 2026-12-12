@@ -1,5 +1,6 @@
 // src/components/CameraCapture.jsx
-// Viewfinder kamera inline ala pemindai kasir: satu klik langsung ambil frame & analisis.
+// Viewfinder kertas indikator: satu kotak pemindai dengan sudut bidik, tombol rana,
+// dan pemindaian otomatis. Mengikuti struktur prototipe (.view/.c/#obj/#status).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { evaluateStabilityAndColor, sampleVideoRegion } from "../utils/imageQuality";
@@ -16,6 +17,7 @@ export default function CameraCapture({
   settings,
   loading = false,
   flashCue = false,
+  errorMessage = "",
   onCaptureFrame,
   onFileSelected,
   onSettingChange,
@@ -37,12 +39,10 @@ export default function CameraCapture({
   );
   const [autoStatus, setAutoStatus] = useState("");
 
-  // Sinkronkan preferensi kamera depan/belakang dari Pengaturan
   useEffect(() => {
     if (settings?.cameraFacing) setFacing(settings.cameraFacing);
   }, [settings?.cameraFacing]);
 
-  // Pantau visibilitas tab agar baterai hemat
   useEffect(() => {
     const onVis = () => setPageVisible(!document.hidden);
     document.addEventListener("visibilitychange", onVis);
@@ -77,11 +77,7 @@ export default function CameraCapture({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: facing },
-          width: { ideal: 1600 },
-          height: { ideal: 1200 },
-        },
+        video: { facingMode: { ideal: facing }, width: { ideal: 1600 }, height: { ideal: 1200 } },
         audio: false,
       });
 
@@ -95,8 +91,7 @@ export default function CameraCapture({
       await video.play();
 
       const track = stream.getVideoTracks()[0];
-      const caps = track?.getCapabilities?.();
-      const canTorch = !!caps?.torch;
+      const canTorch = !!track?.getCapabilities?.().torch;
       setTorchSupported(canTorch);
 
       if (canTorch && settings?.torchDefault) {
@@ -120,17 +115,13 @@ export default function CameraCapture({
     }
   }, [facing, settings?.torchDefault, stopStream]);
 
-  // Nyalakan kamera saat tab Pindai aktif dan terlihat, matikan saat pindah/sembunyi
   useEffect(() => {
-    if (active && pageVisible) {
-      startStream();
-    } else {
-      stopStream();
-    }
+    if (active && pageVisible) startStream();
+    else stopStream();
     return () => stopStream();
   }, [active, pageVisible, startStream, stopStream]);
 
-  /** Menghitung koordinat crop 0-1 sesuai area kotak viewfinder di atas video object-cover. */
+  /** Koordinat crop 0-1 dari kotak panduan di atas video yang di-object-cover. */
   const computeViewfinderCrop = useCallback(() => {
     const video = videoRef.current;
     const contEl = containerRef.current;
@@ -161,11 +152,9 @@ export default function CameraCapture({
   const triggerScan = useCallback(() => {
     const video = videoRef.current;
     if (!ready || loading || !video || !video.videoWidth) return;
-    const crop = computeViewfinderCrop();
-    onCaptureFrame(video, crop);
+    onCaptureFrame(video, computeViewfinderCrop());
   }, [ready, loading, computeViewfinderCrop, onCaptureFrame]);
 
-  // Pintasan keyboard Spasi / Enter di desktop
   useEffect(() => {
     if (!active) return;
     const handleKey = (e) => {
@@ -181,7 +170,7 @@ export default function CameraCapture({
     return () => window.removeEventListener("keydown", handleKey);
   }, [active, ready, loading, triggerScan]);
 
-  // Mode pindai otomatis: stabil ~1 detik di dalam kotak, jeda 2,5 detik antar-scan
+  // Mode pindai otomatis: kertas stabil di dalam kotak, jeda 2,5 detik antar-scan
   useEffect(() => {
     if (!active || !ready || !settings?.autoScan) {
       setAutoStatus("");
@@ -212,7 +201,7 @@ export default function CameraCapture({
 
       if (colorfulRatio < 0.2) {
         stableCount = 0;
-        setAutoStatus("Arahkan kertas ke dalam kotak");
+        setAutoStatus("Isi kotak dengan kertas indikator");
         return;
       }
       if (motion < 10.5) {
@@ -241,7 +230,7 @@ export default function CameraCapture({
       await track.applyConstraints({ advanced: [{ torch: next }] });
       setTorchOn(next);
     } catch {
-      /* abaikan jika torch gagal */
+      /* abaikan bila torch gagal */
     }
   }
 
@@ -259,71 +248,36 @@ export default function CameraCapture({
   }
 
   const boxSizeClass = VIEWFINDER_CLASS[settings?.viewfinderSize] || VIEWFINDER_CLASS.medium;
+  const statusText =
+    errorMessage || autoStatus || "Arahkan kertas indikator ke dalam kotak, lalu tekan Pindai";
 
   return (
-    <section aria-label="Kamera pemindai" className="card-editorial overflow-hidden rounded-2xl">
+    <>
       <div
         ref={containerRef}
+        id="view"
+        className={`view ${loading ? "busy" : ""}`}
         onClick={() => ready && !loading && triggerScan()}
-        className={`relative h-[36dvh] min-h-[220px] max-h-[380px] w-full overflow-hidden bg-[#131A16] select-none ${
-          ready && !loading ? "cursor-pointer" : ""
-        }`}
+        style={{ cursor: ready && !loading ? "pointer" : "default" }}
       >
         <video
           ref={videoRef}
           playsInline
           muted
           autoPlay
-          className={`h-full w-full object-cover ${ready ? "opacity-100" : "opacity-0"} transition-opacity duration-150`}
+          style={{ opacity: ready ? 1 : 0 }}
         />
 
-        {/* Label status pojok kiri atas (gaya tag referensi) */}
-        <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#16231B]/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#FDFCF9] backdrop-blur-xs">
-            <span className={`h-1.5 w-1.5 rounded-full ${ready ? "bg-[#78AD8A]" : "bg-[#DEC38A]"}`} />
-            {ready ? "Kamera aktif" : "Siapkan sampel"}
-          </span>
-        </div>
+        <span className="vtag">{ready ? "Kamera aktif" : "Kertas indikator"}</span>
 
-        {/* Efek kilatan singkat saat hasil berhasil dipindai */}
-        {flashCue && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 bg-white/45 transition-opacity duration-150" />
-        )}
-
-        {/* Kotak panduan pemindai di tengah */}
-        {ready && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <div
-              ref={viewfinderRef}
-              className={`relative rounded-xl border border-white/75 shadow-[0_0_0_9999px_rgba(16,22,19,0.44)] ${boxSizeClass}`}
-            >
-              <span className="absolute -left-0.5 -top-0.5 h-5 w-5 rounded-tl-lg border-l-[3px] border-t-[3px] border-[#DEC38A]" />
-              <span className="absolute -right-0.5 -top-0.5 h-5 w-5 rounded-tr-lg border-r-[3px] border-t-[3px] border-[#DEC38A]" />
-              <span className="absolute -bottom-0.5 -left-0.5 h-5 w-5 rounded-bl-lg border-b-[3px] border-l-[3px] border-[#DEC38A]" />
-              <span className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-br-lg border-b-[3px] border-r-[3px] border-[#DEC38A]" />
-            </div>
-            <p className="mt-2.5 rounded-full bg-[#131A16]/75 px-3.5 py-1 text-xs font-medium text-[#FDFCF9] backdrop-blur-xs">
-              {autoStatus || "Arahkan kertas indikator ke dalam kotak, lalu klik Pindai"}
-            </p>
-          </div>
-        )}
-
-        {/* Kontrol sekunder di pojok kanan atas kamera */}
-        <div
-          className="absolute right-3.5 top-3.5 z-10 flex items-center gap-2"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="vctl" onClick={(e) => e.stopPropagation()}>
           {torchSupported && (
             <button
               type="button"
               onClick={toggleTorch}
+              className={torchOn ? "on" : ""}
               aria-label={torchOn ? "Matikan senter" : "Nyalakan senter"}
               title={torchOn ? "Matikan senter" : "Nyalakan senter"}
-              className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${
-                torchOn
-                  ? "border-[#DEC38A] bg-[#DEC38A] text-[#1B160A]"
-                  : "border-white/20 bg-[#131A16]/65 text-white hover:bg-[#131A16]/85"
-              }`}
             >
               <Icon name="flash" className="h-4 w-4" />
             </button>
@@ -333,7 +287,6 @@ export default function CameraCapture({
             onClick={handleSwitchCamera}
             aria-label="Ganti kamera depan atau belakang"
             title="Ganti kamera"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-[#131A16]/65 text-white transition-colors hover:bg-[#131A16]/85"
           >
             <Icon name="switch" className="h-4 w-4" />
           </button>
@@ -343,110 +296,82 @@ export default function CameraCapture({
             disabled={loading}
             aria-label="Unggah foto dari galeri"
             title="Unggah foto dari galeri"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-[#131A16]/65 text-white transition-colors hover:bg-[#131A16]/85 disabled:opacity-50"
           >
             <Icon name="image" className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Fallback inline saat kamera belum siap / ditolak / non-HTTPS */}
-        {!ready && (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center text-[#F5F2EB]"
-          >
+        {flashCue && <div aria-hidden="true" className="flash" />}
+
+        {ready ? (
+          <div ref={viewfinderRef} className={`roi ${boxSizeClass}`}>
+            <span className="c" />
+            <span className="c" />
+            <span className="c" />
+            <span className="c" />
+            <span id="obj">⌖</span>
+          </div>
+        ) : (
+          <div id="view-empty" onClick={(e) => e.stopPropagation()}>
             {camError ? (
               <>
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#3F624C] bg-[#213629] text-[#DEC38A]">
-                  <Icon name="camera" className="h-6 w-6" />
-                </div>
-                <p className="max-w-md text-xs leading-relaxed text-[#D8DFDA] sm:text-sm">{camError}</p>
-                <div className="flex flex-wrap justify-center gap-2">
+                <p className="muted">{camError}</p>
+                <div id="hist-actions" style={{ justifyContent: "center" }}>
                   <button
                     type="button"
+                    className="btn primary"
                     onClick={() => nativeCaptureRef.current?.click()}
                     disabled={loading}
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
                   >
                     <Icon name="camera" className="h-4 w-4" />
                     Ambil Foto / Pilih File
                   </button>
-                  <button
-                    type="button"
-                    onClick={startStream}
-                    className="flex min-h-[42px] items-center gap-2 rounded-xl border border-white/25 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/10"
-                  >
+                  <button type="button" className="btn" onClick={startStream}>
                     <Icon name="refresh" className="h-4 w-4" />
                     Coba Kamera Lagi
                   </button>
                 </div>
               </>
             ) : (
-              <div role="status" className="flex items-center gap-2 text-sm text-[#C9D6CD]">
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#C9D6CD]/30 border-t-[#DEC38A]" />
-                Menyalakan kamera...
-              </div>
+              <p className="muted">Menyalakan kamera...</p>
             )}
           </div>
         )}
+
+        <button
+          type="button"
+          className="shutter"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (ready) triggerScan();
+            else nativeCaptureRef.current?.click();
+          }}
+          disabled={loading}
+        >
+          {loading ? "Memindai..." : ready ? "Pindai" : "Ambil Foto"}
+        </button>
       </div>
 
-      {/* Bar aksi satu klik di bawah viewport kamera */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--card)] px-4 py-3">
-        <div className="hidden items-center gap-2 text-xs text-[var(--muted)] sm:flex">
-          <span className="inline-block h-2 w-2 rounded-full bg-[var(--warm)]" />
-          <span>
-            Tekan <kbd className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text)]">Spasi</kbd> atau ketuk kamera untuk pindai cepat
-          </span>
-        </div>
-        <div className="flex flex-1 items-center justify-end gap-2 sm:flex-none">
-          <button
-            type="button"
-            onClick={() => galleryInputRef.current?.click()}
-            disabled={loading}
-            className="flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 text-xs font-semibold text-[var(--text)] transition-colors hover:bg-[var(--surface-alt)] disabled:opacity-50 sm:inline-flex"
-          >
-            <Icon name="upload" className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Galeri</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => (ready ? triggerScan() : nativeCaptureRef.current?.click())}
-            disabled={loading}
-            className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-6 py-2 text-sm font-semibold text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60 sm:flex-none"
-          >
-            {loading ? (
-              <>
-                <span role="status" aria-label="Memindai" className="h-4 w-4 animate-spin rounded-full border-2 border-current/35 border-t-current" />
-                Memindai...
-              </>
-            ) : (
-              <>
-                <Icon name="scan" className="h-4 w-4" />
-                {ready ? "Pindai Sekarang" : "Ambil Foto & Pindai"}
-                <Icon name="arrowUpRight" className="h-3.5 w-3.5 opacity-80" />
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+      <p id="status" role="status">
+        {statusText}
+      </p>
 
-      {/* Urutan kedua input file dipertahankan (0: native capture, 1: gallery) */}
+      {/* Urutan input file dipertahankan (0: kamera bawaan, 1: galeri) */}
       <input
         ref={nativeCaptureRef}
         type="file"
         accept="image/jpeg,image/png"
         capture="environment"
         onChange={handleInputChange}
-        className="hidden"
+        hidden
       />
       <input
         ref={galleryInputRef}
         type="file"
         accept="image/jpeg,image/png"
         onChange={handleInputChange}
-        className="hidden"
+        hidden
       />
-    </section>
+    </>
   );
 }

@@ -51,8 +51,8 @@ export function useSettings() {
     setApiBaseUrl(settings.apiUrl);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-      // Sinkronkan preferensi tema untuk skrip anti-FOUC di index.html
-      localStorage.setItem("theme", settings.theme);
+      // Sinkronkan preferensi tema untuk skrip anti-FOUC di index.html (key: "tema")
+      localStorage.setItem("tema", settings.theme);
     } catch {
       /* abaikan bila penyimpanan browser penuh atau diblokir */
     }

@@ -1,15 +1,18 @@
 // src/__tests__/app.test.jsx
-// Pengujian komponen utama Frontend: alur pindai menggantikan hasil lama, swatch warna terukur,
-// penyimpanan pengaturan ke localStorage, dan carousel jeda saat hover/reduce-motion.
+// Pengujian komponen utama Frontend janganBasi!: alur pindai kertas indikator menggantikan hasil
+// sebelumnya, swatch warna terukur vs referensi, penyimpanan pengaturan ke localStorage,
+// beranda (hero spektrum skala), dan tab Dataset tersembunyi di balik Mode Pengembang.
 
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import CarouselSection from "../components/CarouselSection";
 import ResultCard from "../components/ResultCard";
 import * as scanApi from "../api/scanApi";
 import * as imageQuality from "../utils/imageQuality";
+
+const HEALTH = { status: "ok", model_loaded: true, model_version: "baseline" };
+const EMPTY_SAMPLES = { 1: [], 2: [], 3: [], 4: [], 5: [] };
 
 beforeEach(() => {
   localStorage.clear();
@@ -49,8 +52,8 @@ describe("ResultCard warna terdeteksi vs referensi", () => {
 
 describe("Alur scan satu aksi menggantikan hasil sebelumnya", () => {
   it("scan berikutnya langsung menggantikan hasil lama dan tersimpan ke riwayat", async () => {
-    vi.spyOn(scanApi, "checkHealth").mockResolvedValue({ status: "ok", model_loaded: true, model_version: "baseline" });
-    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue({ 1: [], 2: [], 3: [], 4: [], 5: [] });
+    vi.spyOn(scanApi, "checkHealth").mockResolvedValue(HEALTH);
+    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue(EMPTY_SAMPLES);
 
     vi.spyOn(imageQuality, "prepareImageForUpload").mockResolvedValue({
       file: new File(["a"], "foto.jpg", { type: "image/jpeg" }),
@@ -109,7 +112,7 @@ describe("Alur scan satu aksi menggantikan hasil sebelumnya", () => {
     expect(screen.getByTestId("detected-swatch")).toHaveStyle({ backgroundColor: "rgb(0, 137, 123)" });
     expect(scanSpy).toHaveBeenCalledTimes(2);
 
-    // Keduanya tersimpan otomatis ke Riwayat
+    // Keduanya tersimpan otomatis ke Riwayat (terbaru di depan)
     const history = JSON.parse(localStorage.getItem("freshness-history-v1") || "[]");
     expect(history).toHaveLength(2);
     expect(history[0].skala).toBe(2);
@@ -117,13 +120,28 @@ describe("Alur scan satu aksi menggantikan hasil sebelumnya", () => {
   });
 });
 
-describe("Pengaturan tersimpan di localStorage", () => {
-  it("menyimpan tema, mode getaran, pindai otomatis, dan URL server", async () => {
-    vi.spyOn(scanApi, "checkHealth").mockResolvedValue({ status: "ok", model_loaded: true, model_version: "baseline" });
-    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue({ 1: [], 2: [], 3: [], 4: [], 5: [] });
+describe("Beranda menampilkan spektrum skala kesegaran", () => {
+  it("menampilkan slide & poster untuk setiap skala", async () => {
+    vi.spyOn(scanApi, "checkHealth").mockResolvedValue(HEALTH);
+    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue(EMPTY_SAMPLES);
 
     render(<App />);
-    fireEvent.click(screen.getAllByText("Pengaturan")[0]);
+
+    // Hero carousel memuat slide untuk skala tertinggi & terendah
+    expect(await screen.findByText("Skala 5 · Segar (Fresh)")).toBeInTheDocument();
+    expect(screen.getByText("Skala 1 · Tidak Layak Konsumsi (Inedible)")).toBeInTheDocument();
+  });
+});
+
+describe("Pengaturan tersimpan di localStorage", () => {
+  it("menyimpan tema, mode getaran, dan pindai otomatis, serta menerapkan data-theme", async () => {
+    vi.spyOn(scanApi, "checkHealth").mockResolvedValue(HEALTH);
+    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue(EMPTY_SAMPLES);
+
+    render(<App />);
+
+    // Buka tab Settings melalui navigasi utama
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
 
     const themeSelect = await screen.findByLabelText("Tema");
     fireEvent.change(themeSelect, { target: { value: "dark" } });
@@ -138,51 +156,18 @@ describe("Pengaturan tersimpan di localStorage", () => {
     expect(saved.theme).toBe("dark");
     expect(saved.vibrateMode).toBe("all");
     expect(saved.autoScan).toBe(true);
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe("dark");
   });
 });
 
-describe("Carousel jeda saat hover dan putar otomatis", () => {
-  it("berhenti berputar saat mouse berada di atas carousel dan lanjut saat pergi", async () => {
-    vi.useFakeTimers();
-    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue({ 1: [], 2: [], 3: [], 4: [], 5: [] });
-
-    render(<CarouselSection settings={{ reduceMotion: false }} />);
-
-    // Tunggu resolve promise fetchSamples
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-
-    const headingInitial = screen.getByRole("heading", { level: 4 }).textContent;
-    expect(headingInitial).toContain("Skala 5");
-
-    // Hover menghentikan auto-rotate
-    const carousel = screen.getByRole("region", { name: "Contoh spektrum kesegaran" });
-    fireEvent.mouseEnter(carousel);
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-    expect(screen.getByRole("heading", { level: 4 }).textContent).toContain("Skala 5");
-
-    // Saat mouse keluar, timer berjalan lagi dan berganti ke Skala 4
-    fireEvent.mouseLeave(carousel);
-    act(() => {
-      vi.advanceTimersByTime(4200);
-    });
-    expect(screen.getByRole("heading", { level: 4 }).textContent).toContain("Skala 4");
-  });
-});
-
-describe("Mode Pengembang (Dev Mode) & Layout Grid Hasil", () => {
+describe("Mode Pengembang (Dev Mode) & panel hasil scan", () => {
   it("menyembunyikan tab Dataset dari user biasa dan menampilkannya saat Ctrl+Shift+D", async () => {
-    vi.spyOn(scanApi, "checkHealth").mockResolvedValue({ status: "ok", model_loaded: true, model_version: "baseline" });
-    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue({ 1: [], 2: [], 3: [], 4: [], 5: [] });
+    vi.spyOn(scanApi, "checkHealth").mockResolvedValue(HEALTH);
+    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue(EMPTY_SAMPLES);
 
     render(<App />);
 
-    // Default: Dataset tersembunyi dari navbar desktop & mobile
+    // Default: Dataset tersembunyi dari navigasi
     expect(screen.queryByRole("button", { name: /^Dataset$/i })).not.toBeInTheDocument();
 
     // Aktifkan Dev Mode via pintasan Ctrl+Shift+D
@@ -194,9 +179,9 @@ describe("Mode Pengembang (Dev Mode) & Layout Grid Hasil", () => {
     expect(screen.queryByRole("button", { name: /^Dataset$/i })).not.toBeInTheDocument();
   });
 
-  it("section kiri foto terakhir tidak ikut memanjang ketika detail kanan dibuka", async () => {
-    vi.spyOn(scanApi, "checkHealth").mockResolvedValue({ status: "ok", model_loaded: true, model_version: "baseline" });
-    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue({ 1: [], 2: [], 3: [], 4: [], 5: [] });
+  it("menampilkan hasil pindai pada panel #result", async () => {
+    vi.spyOn(scanApi, "checkHealth").mockResolvedValue(HEALTH);
+    vi.spyOn(scanApi, "getDatasetSamples").mockResolvedValue(EMPTY_SAMPLES);
     vi.spyOn(imageQuality, "prepareImageForUpload").mockResolvedValue({
       file: new File(["a"], "foto.jpg", { type: "image/jpeg" }),
       previewUrl: "data:image/jpeg;base64,abc",
@@ -227,10 +212,9 @@ describe("Mode Pengembang (Dev Mode) & Layout Grid Hasil", () => {
 
     await waitFor(() => expect(screen.getByText("Cukup Segar")).toBeInTheDocument());
 
-    const leftSection = screen.getByRole("region", { name: "Foto terakhir yang dipindai" });
-    const leftCard = leftSection.firstElementChild;
-    expect(leftSection.parentElement.className).toContain("md:items-start");
-    expect(leftCard.className).not.toContain("h-full");
-    expect(leftCard.className).not.toContain("justify-between");
+    const result = document.getElementById("result");
+    expect(result).toBeTruthy();
+    expect(result).toHaveTextContent("Cukup Segar");
+    expect(result).toContainElement(screen.getByTestId("detected-swatch"));
   });
 });

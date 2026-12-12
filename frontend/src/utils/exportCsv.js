@@ -10,7 +10,7 @@ export function exportHistoryCsv(items) {
   const header = [
     "Waktu",
     "Nama Sampel",
-    "Jenis Makanan",
+    "Jenis Sampel",
     "Skala",
     "Status",
     "Keyakinan (%)",
