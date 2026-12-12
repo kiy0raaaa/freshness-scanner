@@ -3,15 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#7c3aed" />
-    <title>Scanner Kesegaran Makanan</title>
+    <meta name="theme-color" content="#f6f5f2" />
+    <title>FreshScan — Scanner Kesegaran Makanan</title>
     <!-- Terapkan tema sebelum React dimuat supaya tidak berkedip -->
     <script>
       try {
         var t = localStorage.getItem("theme");
-        if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) {
-          document.documentElement.classList.add("dark");
-        }
+        var sys = matchMedia("(prefers-color-scheme: dark)").matches;
+        var dark = t === "dark" || ((!t || t === "system") && sys);
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", dark ? "#121211" : "#f6f5f2");
       } catch (e) {}
     </script>
   </head>

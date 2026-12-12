@@ -1,4 +1,105 @@
 @import "tailwindcss";
 
-/* Dark mode lewat class "dark" di <html> (diatur oleh tombol tema) */
-@custom-variant dark (&:where(.dark, .dark *));
+/* Tema gelap lewat atribut data-theme di <html> (§9), bukan class "dark". */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---------------------------------------------------------------------------
+   Token desain §9: dua tema lengkap, hampir monokrom.
+   Warna hanya dipakai untuk makna (skala 1-5), bukan dekorasi.
+   --------------------------------------------------------------------------- */
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #efede8;
+  --border: #dad7cf;
+  --fg: #1b1b18;
+  --muted: #6b6a63;
+
+  /* Warna skala kesegaran (satu-satunya aksen). */
+  --scale-5: #2e9e5b;
+  --scale-4: #2f7dd1;
+  --scale-3: #e0a800;
+  --scale-2: #e8590c;
+  --scale-1: #d62839;
+}
+
+[data-theme="dark"] {
+  --bg: #121211;
+  --surface: #1a1a18;
+  --surface-2: #222220;
+  --border: #34332f;
+  --fg: #eceae4;
+  --muted: #9a988f;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-scale-1: var(--scale-1);
+  --color-scale-2: var(--scale-2);
+  --color-scale-3: var(--scale-3);
+  --color-scale-4: var(--scale-4);
+  --color-scale-5: var(--scale-5);
+}
+
+/* Tipografi §9: IBM Plex Sans untuk UI, IBM Plex Mono untuk angka/nilai. */
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+}
+
+html {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Fokus keyboard: ring 2px, satu warna, konsisten di semua kontrol. */
+:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* Tab bar bawah di mobile: hormati safe-area perangkat. */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------------------------------------------------------------------------
+   Umpan balik visual saat pemindaian (kilatan & getar visual sebagai
+   pengganti Vibration API yang tidak didukung di sebagian perangkat).
+   --------------------------------------------------------------------------- */
+@keyframes flash-fade {
+  from { opacity: 0.5; }
+  to { opacity: 0; }
+}
+.anim-flash {
+  animation: flash-fade 0.45s ease-out forwards;
+}
+
+/* Hormati preferensi sistem maupun opsi "Kurangi animasi" di Pengaturan. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}

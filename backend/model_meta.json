@@ -1,0 +1,425 @@
+{
+  "version": "2026-11-29 21:20:57",
+  "feature_set": "all",
+  "feature_names": [
+    "R",
+    "G",
+    "B",
+    "hue_sin",
+    "hue_cos",
+    "S",
+    "V",
+    "L",
+    "lab_a",
+    "lab_b"
+  ],
+  "model_name": "Gradient Boosting",
+  "labels": [
+    1,
+    3,
+    5
+  ],
+  "class_mapping": {
+    "0": 5,
+    "1": 3,
+    "2": 1
+  },
+  "n_samples": 475,
+  "n_samples_per_scale": {
+    "1": 156,
+    "3": 106,
+    "5": 213
+  },
+  "metrics": {
+    "group_aware": {
+      "accuracy": 0.846,
+      "macro_f1": 0.824,
+      "mae_skala": 0.362,
+      "akurasi_toleransi_1": 0.846,
+      "recall": {
+        "1": 0.833,
+        "3": 0.717,
+        "5": 0.92
+      },
+      "confusion": [
+        [
+          130,
+          20,
+          6
+        ],
+        [
+          16,
+          76,
+          14
+        ],
+        [
+          7,
+          10,
+          196
+        ]
+      ]
+    },
+    "real_only_group_aware": {
+      "accuracy": 0.691,
+      "macro_f1": 0.63,
+      "mae_skala": 0.764,
+      "akurasi_toleransi_1": 0.691,
+      "recall": {
+        "1": 0.588,
+        "3": 0.417,
+        "5": 0.885
+      },
+      "confusion": [
+        [
+          10,
+          5,
+          2
+        ],
+        [
+          5,
+          5,
+          2
+        ],
+        [
+          2,
+          1,
+          23
+        ]
+      ],
+      "n_real": 55,
+      "n_groups": 52,
+      "n_per_scale": {
+        "1": 17,
+        "3": 12,
+        "5": 26
+      },
+      "stale_total": 17,
+      "stale_predicted_fresh": 2,
+      "confidence_threshold": 0.6,
+      "n_uncertain": 0,
+      "coverage": 1.0,
+      "accuracy_gated": 0.691,
+      "stale_predicted_fresh_after_gating": 2
+    },
+    "loo_optimistic": {
+      "accuracy": 0.926,
+      "macro_f1": 0.92,
+      "mae_skala": 0.194,
+      "akurasi_toleransi_1": 0.926,
+      "recall": {
+        "1": 0.923,
+        "3": 0.887,
+        "5": 0.948
+      },
+      "confusion": [
+        [
+          144,
+          6,
+          6
+        ],
+        [
+          5,
+          94,
+          7
+        ],
+        [
+          5,
+          6,
+          202
+        ]
+      ]
+    },
+    "majority_baseline": 0.448,
+    "model_grid": [
+      {
+        "feature_set": "rgb",
+        "model": "Random Forest",
+        "macro_f1": 0.777,
+        "accuracy": 0.813
+      },
+      {
+        "feature_set": "rgb",
+        "model": "k-NN (k=5)",
+        "macro_f1": 0.807,
+        "accuracy": 0.838
+      },
+      {
+        "feature_set": "rgb",
+        "model": "SVM RBF",
+        "macro_f1": 0.607,
+        "accuracy": 0.712
+      },
+      {
+        "feature_set": "rgb",
+        "model": "Logistic Regression",
+        "macro_f1": 0.403,
+        "accuracy": 0.556
+      },
+      {
+        "feature_set": "rgb",
+        "model": "Gradient Boosting",
+        "macro_f1": 0.798,
+        "accuracy": 0.829
+      },
+      {
+        "feature_set": "hsv",
+        "model": "Random Forest",
+        "macro_f1": 0.748,
+        "accuracy": 0.781
+      },
+      {
+        "feature_set": "hsv",
+        "model": "k-NN (k=5)",
+        "macro_f1": 0.771,
+        "accuracy": 0.802
+      },
+      {
+        "feature_set": "hsv",
+        "model": "SVM RBF",
+        "macro_f1": 0.752,
+        "accuracy": 0.794
+      },
+      {
+        "feature_set": "hsv",
+        "model": "Logistic Regression",
+        "macro_f1": 0.467,
+        "accuracy": 0.621
+      },
+      {
+        "feature_set": "hsv",
+        "model": "Gradient Boosting",
+        "macro_f1": 0.747,
+        "accuracy": 0.783
+      },
+      {
+        "feature_set": "lab",
+        "model": "Random Forest",
+        "macro_f1": 0.752,
+        "accuracy": 0.781
+      },
+      {
+        "feature_set": "lab",
+        "model": "k-NN (k=5)",
+        "macro_f1": 0.764,
+        "accuracy": 0.794
+      },
+      {
+        "feature_set": "lab",
+        "model": "SVM RBF",
+        "macro_f1": 0.721,
+        "accuracy": 0.775
+      },
+      {
+        "feature_set": "lab",
+        "model": "Logistic Regression",
+        "macro_f1": 0.406,
+        "accuracy": 0.558
+      },
+      {
+        "feature_set": "lab",
+        "model": "Gradient Boosting",
+        "macro_f1": 0.758,
+        "accuracy": 0.783
+      },
+      {
+        "feature_set": "all",
+        "model": "Random Forest",
+        "macro_f1": 0.77,
+        "accuracy": 0.802
+      },
+      {
+        "feature_set": "all",
+        "model": "k-NN (k=5)",
+        "macro_f1": 0.77,
+        "accuracy": 0.798
+      },
+      {
+        "feature_set": "all",
+        "model": "SVM RBF",
+        "macro_f1": 0.75,
+        "accuracy": 0.794
+      },
+      {
+        "feature_set": "all",
+        "model": "Logistic Regression",
+        "macro_f1": 0.462,
+        "accuracy": 0.606
+      },
+      {
+        "feature_set": "all",
+        "model": "Gradient Boosting",
+        "macro_f1": 0.824,
+        "accuracy": 0.846
+      }
+    ]
+  },
+  "reference_colors": {
+    "5": {
+      "hex": "#834667",
+      "rgb": [
+        131,
+        70,
+        103
+      ],
+      "hsv": {
+        "h_deg": 327.5,
+        "s_pct": 46.6,
+        "v_pct": 51.4
+      },
+      "name": "ungu kemerahan",
+      "n": 213,
+      "kelas": 0,
+      "kelas_label": "Segar",
+      "sumber": "dataset"
+    },
+    "3": {
+      "hex": "#A3B6BD",
+      "rgb": [
+        163,
+        182,
+        189
+      ],
+      "hsv": {
+        "h_deg": 195.0,
+        "s_pct": 13.8,
+        "v_pct": 74.1
+      },
+      "name": "abu-abu kebiruan",
+      "n": 106,
+      "kelas": 1,
+      "kelas_label": "Mulai Menurun",
+      "sumber": "dataset"
+    },
+    "1": {
+      "hex": "#9BBEC2",
+      "rgb": [
+        155,
+        190,
+        194
+      ],
+      "hsv": {
+        "h_deg": 186.9,
+        "s_pct": 20.1,
+        "v_pct": 76.1
+      },
+      "name": "abu-abu kebiruan",
+      "n": 156,
+      "kelas": 2,
+      "kelas_label": "Basi",
+      "sumber": "dataset"
+    },
+    "4": {
+      "hex": "#937E92",
+      "rgb": [
+        147,
+        126,
+        146
+      ],
+      "hsv": {
+        "h_deg": 302.9,
+        "s_pct": 14.3,
+        "v_pct": 57.6
+      },
+      "name": "abu-abu keunguan",
+      "n": 0,
+      "kelas": null,
+      "kelas_label": null,
+      "sumber": "interpolasi"
+    },
+    "2": {
+      "hex": "#9FBAC0",
+      "rgb": [
+        159,
+        186,
+        192
+      ],
+      "hsv": {
+        "h_deg": 190.2,
+        "s_pct": 17.0,
+        "v_pct": 75.1
+      },
+      "name": "abu-abu kebiruan",
+      "n": 0,
+      "kelas": null,
+      "kelas_label": null,
+      "sumber": "interpolasi"
+    }
+  },
+  "shelf_life": {
+    "5": {
+      "min_jam": 12.0,
+      "median_jam": 75.0,
+      "max_jam": 168.0,
+      "kategori": "Aman dikonsumsi (>24 jam)",
+      "sumber": "dataset",
+      "catatan": "Perkiraan kasar: diturunkan dari kelas hasil prediksi (statistik dataset), bukan pengukuran langsung dari foto. Rentangnya lebar."
+    },
+    "4": {
+      "min_jam": 7.5,
+      "median_jam": 45.0,
+      "max_jam": 120.0,
+      "kategori": "Aman dikonsumsi (>24 jam)",
+      "sumber": "interpolasi",
+      "catatan": "Perkiraan kasar: diturunkan dari kelas hasil prediksi (statistik dataset), bukan pengukuran langsung dari foto. Rentangnya lebar."
+    },
+    "3": {
+      "min_jam": 3.0,
+      "median_jam": 15.0,
+      "max_jam": 72.0,
+      "kategori": "Segera konsumsi (6-24 jam)",
+      "sumber": "dataset",
+      "catatan": "Perkiraan kasar: diturunkan dari kelas hasil prediksi (statistik dataset), bukan pengukuran langsung dari foto. Rentangnya lebar."
+    },
+    "2": {
+      "min_jam": 1.5,
+      "median_jam": 7.5,
+      "max_jam": 36.0,
+      "kategori": "Kritis (<=6 jam)",
+      "sumber": "interpolasi",
+      "catatan": "Perkiraan kasar: diturunkan dari kelas hasil prediksi (statistik dataset), bukan pengukuran langsung dari foto. Rentangnya lebar."
+    },
+    "1": {
+      "min_jam": 0.0,
+      "median_jam": 0.0,
+      "max_jam": 0.0,
+      "kategori": "Jangan dikonsumsi",
+      "sumber": "dataset",
+      "catatan": "Perkiraan kasar: diturunkan dari kelas hasil prediksi (statistik dataset), bukan pengukuran langsung dari foto. Rentangnya lebar."
+    }
+  },
+  "scale_info": {
+    "1": {
+      "label": "Tidak Layak Konsumsi",
+      "description": "Warna indikator sudah jauh bergeser, menandakan pembusukan lanjut dan gas TVB-N sangat tinggi.",
+      "action_recommendation": "Jangan dikonsumsi. Segera buang."
+    },
+    "2": {
+      "label": "Basi",
+      "description": "Warna indikator menunjukkan tanda pembusukan yang jelas.",
+      "action_recommendation": "Sebaiknya tidak dikonsumsi."
+    },
+    "3": {
+      "label": "Kualitas Menurun",
+      "description": "Warna indikator mulai bergeser; kualitas makanan menurun.",
+      "action_recommendation": "Segera olah dan masak sampai matang."
+    },
+    "4": {
+      "label": "Cukup Segar",
+      "description": "Warna indikator masih mendekati kondisi segar.",
+      "action_recommendation": "Aman dikonsumsi, sebaiknya segera dimakan."
+    },
+    "5": {
+      "label": "Segar",
+      "description": "Warna indikator menunjukkan makanan dalam kondisi segar.",
+      "action_recommendation": "Aman dikonsumsi."
+    }
+  },
+  "dataset_file": "dataset_gabungan_ayam_sapi_cumi_ikan_udang_final.csv",
+  "caveats": [
+    "Dataset hanya berisi 3 kelas (Segar/Mulai Menurun/Basi) -> skala 2 dan 4 tidak pernah diprediksi.",
+    "Sekitar 88% baris makanan adalah hasil interpolasi/replikasi, bukan pengukuran asli.",
+    "Kelas 'Mulai Menurun' (skala 3) paling sulit dipisahkan dari 'Basi' (skala 1).",
+    "Angka akurasi yang dilaporkan adalah group-aware, bukan cross-validation biasa.",
+    "Metrik real_only_group_aware hanya memakai baris eksperimen asli (jumlahnya kecil) sehingga rentan variasi."
+  ]
+}

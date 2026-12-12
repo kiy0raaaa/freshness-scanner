@@ -1,0 +1,37 @@
+[
+  {
+    "src": "/samples/skala1.jpg",
+    "skala": 1,
+    "color": "#9BBEC2",
+    "caption": "Skala 1 - Tidak Layak Konsumsi",
+    "note": "Ilustrasi dari warna referensi dataset (bukan foto)"
+  },
+  {
+    "src": "/samples/skala2.jpg",
+    "skala": 2,
+    "color": "#9FBAC0",
+    "caption": "Skala 2 - Basi",
+    "note": "Ilustrasi dari warna referensi dataset (bukan foto)"
+  },
+  {
+    "src": "/samples/skala3.jpg",
+    "skala": 3,
+    "color": "#A3B6BD",
+    "caption": "Skala 3 - Kualitas Menurun",
+    "note": "Ilustrasi dari warna referensi dataset (bukan foto)"
+  },
+  {
+    "src": "/samples/skala4.jpg",
+    "skala": 4,
+    "color": "#937E92",
+    "caption": "Skala 4 - Cukup Segar",
+    "note": "Ilustrasi dari warna referensi dataset (bukan foto)"
+  },
+  {
+    "src": "/samples/skala5.jpg",
+    "skala": 5,
+    "color": "#834667",
+    "caption": "Skala 5 - Segar",
+    "note": "Ilustrasi dari warna referensi dataset (bukan foto)"
+  }
+]

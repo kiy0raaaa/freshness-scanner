@@ -15,6 +15,33 @@ export function fileToImage(file) {
   });
 }
 
+/**
+ * Mengubah <video> atau <img> menjadi File JPEG, diperkecil agar sisi terpanjang
+ * tidak melebihi maxSize (mengurangi ukuran unggahan tanpa mengurangi kualitas
+ * yang dibutuhkan deteksi warna).
+ */
+export function captureToFile(source, { maxSize = 1600, quality = 0.85, name = "foto.jpg" } = {}) {
+  const srcW = source.videoWidth || source.naturalWidth || source.width;
+  const srcH = source.videoHeight || source.naturalHeight || source.height;
+  if (!srcW || !srcH) return Promise.reject(new Error("Sumber gambar tidak siap."));
+
+  const scale = Math.min(1, maxSize / Math.max(srcW, srcH));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(srcW * scale));
+  canvas.height = Math.max(1, Math.round(srcH * scale));
+  canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob
+        ? resolve(new File([blob], name, { type: "image/jpeg" }))
+        : reject(new Error("Gagal memproses gambar."))),
+      "image/jpeg",
+      quality
+    );
+  });
+}
+
 /** Menggambar area rect (pecahan 0-1) ke canvas persegi, lalu mengembalikan context-nya. */
 function drawCrop(img, rect, size) {
   const canvas = document.createElement("canvas");

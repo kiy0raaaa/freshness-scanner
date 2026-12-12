@@ -1,0 +1,591 @@
+{
+  "csv_file": "dataset_gabungan_ayam_sapi_cumi_ikan_udang_final.csv",
+  "n_rows": 775,
+  "n_food_rows": 475,
+  "columns": [
+    "sample_id",
+    "domain_dataset",
+    "jenis_makanan",
+    "sumber_data",
+    "suhu_c",
+    "waktu_jam",
+    "pH_referensi",
+    "TVBN_mg_100g",
+    "R",
+    "G",
+    "B",
+    "L_star",
+    "a_star",
+    "b_star",
+    "H_deg",
+    "H_norm",
+    "S_norm",
+    "V_norm",
+    "dR",
+    "dG",
+    "dB",
+    "dL",
+    "da",
+    "db",
+    "dH_deg",
+    "delta_E",
+    "sensitivitas_S_pct",
+    "label_kesegaran",
+    "kode_kelas",
+    "batas_basi_jam",
+    "sisa_masa_simpan_jam",
+    "persentase_masa_simpan",
+    "kategori_rekomendasi_simpan",
+    "rekomendasi_tindakan"
+  ],
+  "categorical": {
+    "domain_dataset": {
+      "kalibrasi_buffer_pH": 300,
+      "penyimpanan_daging_ayam": 150,
+      "penyimpanan_daging_sapi": 140,
+      "penyimpanan_ikan": 120,
+      "penyimpanan_cumi_mentah": 40,
+      "penyimpanan_udang": 25
+    },
+    "jenis_makanan": {
+      "non_makanan": 300,
+      "ayam": 150,
+      "sapi": 140,
+      "ikan": 120,
+      "cumi": 40,
+      "udang": 25
+    },
+    "sumber_data": {
+      "interpolasi_replikasi": 420,
+      "kalibrasi_buffer_sintetis": 300,
+      "eksperimen_jurnal": 55
+    },
+    "label_kesegaran": {
+      "Segar": 363,
+      "Basi": 246,
+      "Mulai Menurun": 166
+    },
+    "kode_kelas": {
+      "0": 363,
+      "2": 246,
+      "1": 166
+    },
+    "kategori_rekomendasi_simpan": {
+      "Kalibrasi Buffer (Non-Makanan)": 300,
+      "Aman Dikonsumsi (>24 Jam)": 205,
+      "Jangan Dikonsumsi (0 Jam)": 156,
+      "Segera Konsumsi (6-24 Jam)": 83,
+      "Kritis (<=6 Jam)": 31
+    }
+  },
+  "n_calibration_rows": 300,
+  "class_counts": {
+    "0": 213,
+    "1": 106,
+    "2": 156
+  },
+  "imbalance_ratio": 2.01,
+  "source_by_class": {
+    "eksperimen_jurnal": {
+      "0": 26,
+      "1": 12,
+      "2": 17
+    },
+    "interpolasi_replikasi": {
+      "0": 187,
+      "1": 94,
+      "2": 139
+    }
+  },
+  "n_real_experiment_rows": 55,
+  "reference_colors": {
+    "0": {
+      "kode_kelas": "0",
+      "skala": 5,
+      "label": "Segar",
+      "n": 213,
+      "hex": "#834667",
+      "rgb": [
+        131,
+        70,
+        103
+      ],
+      "hsv": {
+        "h_deg": 328.0,
+        "s_pct": 46.7,
+        "v_pct": 51.4
+      },
+      "lab": {
+        "L": 38.0,
+        "a": 31.0,
+        "b": -8.0
+      },
+      "hue_circular_mean_deg": 254.8,
+      "hue_raw_median_deg": 228.0
+    },
+    "1": {
+      "kode_kelas": "1",
+      "skala": 3,
+      "label": "Mulai Menurun",
+      "n": 106,
+      "hex": "#A3B6BD",
+      "rgb": [
+        163,
+        182,
+        189
+      ],
+      "hsv": {
+        "h_deg": 196.0,
+        "s_pct": 13.7,
+        "v_pct": 74.1
+      },
+      "lab": {
+        "L": 72.9,
+        "a": -5.0,
+        "b": -6.0
+      },
+      "hue_circular_mean_deg": 203.0,
+      "hue_raw_median_deg": 202.8
+    },
+    "2": {
+      "kode_kelas": "2",
+      "skala": 1,
+      "label": "Basi",
+      "n": 156,
+      "hex": "#9BBEC2",
+      "rgb": [
+        155,
+        190,
+        194
+      ],
+      "hsv": {
+        "h_deg": 188.0,
+        "s_pct": 20.0,
+        "v_pct": 76.1
+      },
+      "lab": {
+        "L": 74.5,
+        "a": -10.0,
+        "b": -6.0
+      },
+      "hue_circular_mean_deg": 161.7,
+      "hue_raw_median_deg": 192.1
+    }
+  },
+  "reference_colors_real_only": {
+    "0": {
+      "n": 26,
+      "hex": "#90748C",
+      "rgb": [
+        144,
+        116,
+        140
+      ]
+    },
+    "1": {
+      "n": 12,
+      "hex": "#A2B6B7",
+      "rgb": [
+        162,
+        182,
+        183
+      ]
+    },
+    "2": {
+      "n": 17,
+      "hex": "#9CBFB4",
+      "rgb": [
+        156,
+        191,
+        180
+      ]
+    }
+  },
+  "color_distribution": {
+    "0": {
+      "min": 0.0,
+      "p25": 196.5,
+      "median": 228.0,
+      "p75": 274.7,
+      "max": 355.7,
+      "S_median": 0.167,
+      "V_median": 0.514,
+      "a_median": 2.9,
+      "b_median": -7.1
+    },
+    "1": {
+      "min": 6.0,
+      "p25": 178.5,
+      "median": 202.8,
+      "p75": 221.4,
+      "max": 354.0,
+      "S_median": 0.198,
+      "V_median": 0.757,
+      "a_median": -3.1,
+      "b_median": -7.4
+    },
+    "2": {
+      "min": 15.0,
+      "p25": 70.0,
+      "median": 192.1,
+      "p75": 197.6,
+      "max": 300.0,
+      "S_median": 0.224,
+      "V_median": 0.788,
+      "a_median": -7.5,
+      "b_median": -5.5
+    }
+  },
+  "remaining_shelf_life": {
+    "0": {
+      "n": 213,
+      "sisa_jam_min": 12.0,
+      "sisa_jam_median": 75.0,
+      "sisa_jam_max": 168.0,
+      "batas_basi_jam_set": [
+        18.0,
+        30.0,
+        36.0,
+        39.0,
+        42.0,
+        120.0,
+        168.0
+      ],
+      "kategori": {
+        "Aman Dikonsumsi (>24 Jam)": 180,
+        "Segera Konsumsi (6-24 Jam)": 33
+      },
+      "tindakan": {
+        "Masih segar (~120 jam / 5.0 hari tersisa pada 4°C); pertahankan suhu simpan.": 18,
+        "Masih segar (~96 jam / 4.0 hari tersisa pada 4°C); pertahankan suhu simpan.": 18,
+        "Masih segar (~168 jam / 7.0 hari tersisa pada 4°C); pertahankan suhu simpan.": 15,
+        "Masih segar (~144 jam / 6.0 hari tersisa pada 4°C); pertahankan suhu simpan.": 15,
+        "Masih segar (~30 jam / 1.2 hari tersisa pada 25°C); pertahankan suhu simpan.": 13,
+        "Mulai menurun (~15 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 10,
+        "Masih segar (~72 jam / 3.0 hari tersisa pada 4°C); pertahankan suhu simpan.": 8,
+        "Masih segar (~36 jam / 1.5 hari tersisa pada 25°C); pertahankan suhu simpan.": 8,
+        "Mulai menurun (~24 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 8,
+        "Masih segar (~25 jam / 1.0 hari tersisa pada 25°C); pertahankan suhu simpan.": 5,
+        "Mulai menurun (~20 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 5,
+        "Mulai menurun (~18 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 5,
+        "Mulai menurun (~12 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 5,
+        "Masih segar (~42 jam / 1.8 hari tersisa pada 25°C); pertahankan suhu simpan.": 5,
+        "Masih segar (~117 jam / 4.9 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~114 jam / 4.8 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~111 jam / 4.6 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~108 jam / 4.5 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~105 jam / 4.4 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~102 jam / 4.2 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~99 jam / 4.1 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~93 jam / 3.9 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~90 jam / 3.8 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~87 jam / 3.6 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~84 jam / 3.5 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~81 jam / 3.4 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~78 jam / 3.2 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~75 jam / 3.1 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~69 jam / 2.9 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~66 jam / 2.8 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~63 jam / 2.6 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~60 jam / 2.5 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~57 jam / 2.4 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~54 jam / 2.2 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~51 jam / 2.1 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~48 jam / 2.0 hari tersisa pada 4°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~39 jam / 1.6 hari tersisa pada 25°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~33 jam / 1.4 hari tersisa pada 25°C); pertahankan suhu simpan.": 3,
+        "Masih segar (~27 jam / 1.1 hari tersisa pada 25°C); pertahankan suhu simpan.": 3
+      }
+    },
+    "1": {
+      "n": 106,
+      "sisa_jam_min": 3.0,
+      "sisa_jam_median": 15.0,
+      "sisa_jam_max": 72.0,
+      "batas_basi_jam_set": [
+        18.0,
+        30.0,
+        36.0,
+        39.0,
+        42.0,
+        168.0
+      ],
+      "kategori": {
+        "Segera Konsumsi (6-24 Jam)": 50,
+        "Kritis (<=6 Jam)": 31,
+        "Aman Dikonsumsi (>24 Jam)": 25
+      },
+      "tindakan": {
+        "Kritis (~6 jam tersisa pada 25°C); segera masak atau konsumsi sekarang.": 18,
+        "Masih segar (~48 jam / 2.0 hari tersisa pada 4°C); pertahankan suhu simpan.": 15,
+        "Mulai menurun (~24 jam tersisa pada 4°C); segera olah atau pindahkan ke pendingin.": 15,
+        "Masih segar (~72 jam / 3.0 hari tersisa pada 4°C); pertahankan suhu simpan.": 10,
+        "Mulai menurun (~18 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 8,
+        "Mulai menurun (~12 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 8,
+        "Mulai menurun (~9 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 8,
+        "Kritis (~3 jam tersisa pada 25°C); segera masak atau konsumsi sekarang.": 8,
+        "Mulai menurun (~10 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 5,
+        "Kritis (~5 jam tersisa pada 25°C); segera masak atau konsumsi sekarang.": 5,
+        "Mulai menurun (~21 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 3,
+        "Mulai menurun (~15 jam tersisa pada 25°C); segera olah atau pindahkan ke pendingin.": 3
+      }
+    },
+    "2": {
+      "n": 156,
+      "sisa_jam_min": 0.0,
+      "sisa_jam_median": 0.0,
+      "sisa_jam_max": 0.0,
+      "batas_basi_jam_set": [
+        18.0,
+        30.0,
+        36.0,
+        39.0,
+        42.0,
+        168.0
+      ],
+      "kategori": {
+        "Jangan Dikonsumsi (0 Jam)": 156
+      },
+      "tindakan": {
+        "Makanan sudah basi; jangan dikonsumsi dan segera buang.": 156
+      }
+    }
+  },
+  "separability": {
+    "HSV (H_norm,S_norm,V_norm)": {
+      "accuracy": 0.914,
+      "recall": {
+        "0": 0.934,
+        "1": 0.925,
+        "2": 0.878
+      },
+      "confusion": [
+        [
+          199,
+          8,
+          6
+        ],
+        [
+          5,
+          98,
+          3
+        ],
+        [
+          16,
+          3,
+          137
+        ]
+      ],
+      "classes": [
+        0,
+        1,
+        2
+      ]
+    },
+    "Lab (a_star,b_star)": {
+      "accuracy": 0.916,
+      "recall": {
+        "0": 0.953,
+        "1": 0.83,
+        "2": 0.923
+      },
+      "confusion": [
+        [
+          203,
+          10,
+          0
+        ],
+        [
+          12,
+          88,
+          6
+        ],
+        [
+          7,
+          5,
+          144
+        ]
+      ],
+      "classes": [
+        0,
+        1,
+        2
+      ]
+    },
+    "RGB": {
+      "accuracy": 0.949,
+      "recall": {
+        "0": 0.962,
+        "1": 0.915,
+        "2": 0.955
+      },
+      "confusion": [
+        [
+          205,
+          4,
+          4
+        ],
+        [
+          4,
+          97,
+          5
+        ],
+        [
+          5,
+          2,
+          149
+        ]
+      ],
+      "classes": [
+        0,
+        1,
+        2
+      ]
+    },
+    "HSV+Lab": {
+      "accuracy": 0.924,
+      "recall": {
+        "0": 0.939,
+        "1": 0.925,
+        "2": 0.904
+      },
+      "confusion": [
+        [
+          200,
+          6,
+          7
+        ],
+        [
+          4,
+          98,
+          4
+        ],
+        [
+          11,
+          4,
+          141
+        ]
+      ],
+      "classes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  "majority_baseline": 0.448,
+  "n_groups": 112,
+  "n_groups_multirow": 112,
+  "separability_grouped": {
+    "HSV (H_norm,S_norm,V_norm)": {
+      "accuracy": 0.815,
+      "recall": {
+        "0": 0.892,
+        "1": 0.651,
+        "2": 0.821
+      },
+      "confusion": [
+        [
+          190,
+          15,
+          8
+        ],
+        [
+          16,
+          69,
+          21
+        ],
+        [
+          16,
+          12,
+          128
+        ]
+      ]
+    },
+    "Lab (a_star,b_star)": {
+      "accuracy": 0.773,
+      "recall": {
+        "0": 0.84,
+        "1": 0.509,
+        "2": 0.859
+      },
+      "confusion": [
+        [
+          179,
+          26,
+          8
+        ],
+        [
+          25,
+          54,
+          27
+        ],
+        [
+          13,
+          9,
+          134
+        ]
+      ]
+    },
+    "RGB": {
+      "accuracy": 0.842,
+      "recall": {
+        "0": 0.911,
+        "1": 0.632,
+        "2": 0.891
+      },
+      "confusion": [
+        [
+          194,
+          14,
+          5
+        ],
+        [
+          14,
+          67,
+          25
+        ],
+        [
+          9,
+          8,
+          139
+        ]
+      ]
+    },
+    "HSV+Lab": {
+      "accuracy": 0.794,
+      "recall": {
+        "0": 0.869,
+        "1": 0.575,
+        "2": 0.84
+      },
+      "confusion": [
+        [
+          185,
+          18,
+          10
+        ],
+        [
+          19,
+          61,
+          26
+        ],
+        [
+          14,
+          11,
+          131
+        ]
+      ]
+    }
+  },
+  "real_rows_eval": {
+    "HSV (H_norm,S_norm,V_norm)": 0.982,
+    "Lab (a_star,b_star)": 0.982,
+    "RGB": 0.982,
+    "HSV+Lab": 0.982
+  },
+  "n_synthetic_images": 150,
+  "synthetic_image_sizes": {
+    "240x240": 150
+  }
+}

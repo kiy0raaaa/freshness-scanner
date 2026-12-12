@@ -1,41 +1,46 @@
 // src/constants/scale.js
-// Gaya dan keterangan tiap skala kesegaran.
+// Gaya dan keterangan tiap skala kesegaran (§9: warna hanya untuk makna).
 // Class Tailwind ditulis utuh (tidak disusun dinamis) supaya terbaca Tailwind.
 
 export const SCALE_STYLES = {
   5: {
-    badge: "bg-emerald-500 text-white",
-    bar: "bg-emerald-500",
-    soft: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100",
+    badge: "bg-scale-5 text-white",
+    bar: "bg-scale-5",
+    soft: "border border-border border-l-4 border-l-scale-5 bg-surface-2 text-fg",
   },
   4: {
-    badge: "bg-blue-500 text-white",
-    bar: "bg-blue-500",
-    soft: "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100",
+    badge: "bg-scale-4 text-white",
+    bar: "bg-scale-4",
+    soft: "border border-border border-l-4 border-l-scale-4 bg-surface-2 text-fg",
   },
   3: {
-    badge: "bg-yellow-400 text-yellow-950",
-    bar: "bg-yellow-400",
-    soft: "border-yellow-200 bg-yellow-50 text-yellow-900 dark:border-yellow-800 dark:bg-yellow-950 dark:text-yellow-100",
+    // Kuning butuh teks gelap agar kontras AA terjaga.
+    badge: "bg-scale-3 text-[#1b1b18]",
+    bar: "bg-scale-3",
+    soft: "border border-border border-l-4 border-l-scale-3 bg-surface-2 text-fg",
   },
   2: {
-    badge: "bg-orange-500 text-white",
-    bar: "bg-orange-500",
-    soft: "border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-100",
+    badge: "bg-scale-2 text-white",
+    bar: "bg-scale-2",
+    soft: "border border-border border-l-4 border-l-scale-2 bg-surface-2 text-fg",
   },
   1: {
-    badge: "bg-red-500 text-white",
-    bar: "bg-red-500",
-    soft: "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100",
+    badge: "bg-scale-1 text-white",
+    bar: "bg-scale-1",
+    soft: "border border-border border-l-4 border-l-scale-1 bg-surface-2 text-fg",
   },
 };
 
-// Dipakai di halaman Panduan. `warna` adalah warna contoh kertas indikator
-// (samakan dengan color_code di SCALE_INFO pada backend/main.py).
+export function scaleStyle(skala) {
+  return SCALE_STYLES[skala] ?? SCALE_STYLES[3];
+}
+
+// Fallback halaman Panduan bila /api/meta tidak tersedia.
+// Warna = warna referensi dataset (median ROI per skala, lihat model_meta.json).
 export const SCALE_GUIDE = [
-  { skala: 5, nama: "Segar (Fresh)", warna: "#D81B60", arti: "Makanan dalam kondisi segar. Aman dikonsumsi." },
-  { skala: 4, nama: "Cukup Segar", warna: "#8A2BE2", arti: "Masih aman, sebaiknya segera dimakan." },
-  { skala: 3, nama: "Kualitas Menurun", warna: "#1E88E5", arti: "Kualitas mulai turun. Segera olah dan masak matang." },
-  { skala: 2, nama: "Basi", warna: "#00897B", arti: "Tanda pembusukan jelas. Sebaiknya tidak dikonsumsi." },
-  { skala: 1, nama: "Tidak Layak Konsumsi (Inedible)", warna: "#2E7D32", arti: "Jangan dikonsumsi, segera buang." },
+  { skala: 5, nama: "Segar", warna: "#834667", arti: "Warna indikator menunjukkan makanan dalam kondisi segar. Aman dikonsumsi." },
+  { skala: 4, nama: "Cukup Segar", warna: "#937E92", arti: "Warna indikator masih mendekati kondisi segar. Aman dikonsumsi, sebaiknya segera dimakan." },
+  { skala: 3, nama: "Kualitas Menurun", warna: "#A3B6BD", arti: "Warna indikator mulai bergeser; kualitas menurun. Segera olah dan masak sampai matang." },
+  { skala: 2, nama: "Basi", warna: "#9FBAC0", arti: "Warna indikator menunjukkan tanda pembusukan yang jelas. Sebaiknya tidak dikonsumsi." },
+  { skala: 1, nama: "Tidak Layak Konsumsi", warna: "#9BBEC2", arti: "Warna indikator sudah jauh bergeser. Jangan dikonsumsi, segera buang." },
 ];

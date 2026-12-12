@@ -1,0 +1,312 @@
+{
+  "dataset_file": "dataset_gabungan_ayam_sapi_cumi_ikan_udang_final.csv",
+  "n_food_rows": 475,
+  "feature_set": "all",
+  "feature_names": [
+    "R",
+    "G",
+    "B",
+    "hue_sin",
+    "hue_cos",
+    "S",
+    "V",
+    "L",
+    "lab_a",
+    "lab_b"
+  ],
+  "method": "A. round-trip render warna baris CSV -> pipeline aplikasi; B. pipeline pada 150 gambar sintetis (bukan foto sampel CSV).",
+  "A_round_trip": {
+    "n_rows": 475,
+    "max_abs_delta_per_feature": {
+      "R": 0.0,
+      "G": 0.0,
+      "B": 0.0,
+      "hue_sin": 0.0,
+      "hue_cos": 0.0,
+      "S": 0.0,
+      "V": 0.0,
+      "L": 0.0,
+      "lab_a": 0.0,
+      "lab_b": 0.0
+    },
+    "mean_abs_delta_per_feature": {
+      "R": 0.0,
+      "G": 0.0,
+      "B": 0.0,
+      "hue_sin": 0.0,
+      "hue_cos": 0.0,
+      "S": 0.0,
+      "V": 0.0,
+      "L": 0.0,
+      "lab_a": 0.0,
+      "lab_b": 0.0
+    },
+    "max_feature_delta": 0.0,
+    "max_delta_rgb_channel": 0.0,
+    "delta_e76_max": 0.0,
+    "delta_e76_mean": 0.0,
+    "worst_sample": {
+      "sample_id": "SRCA40_001",
+      "csv_rgb": [
+        52.0,
+        60.0,
+        88.0
+      ],
+      "measured_rgb": [
+        52.0,
+        60.0,
+        88.0
+      ],
+      "delta_e76": 0.0
+    },
+    "consistent": true
+  },
+  "B_synthetic_images": {
+    "note": "Gambar sintetis dataset/1..5 warnanya tidak berasal dari kelas CSV, sehingga tidak dapat memvalidasi nilai fitur CSV.",
+    "image_stats": {
+      "1": {
+        "n_images": 30,
+        "n_paper_found": 30,
+        "mean_rgb": [
+          82.0,
+          200.0,
+          158.53333333333333
+        ],
+        "std_rgb": [
+          0.0,
+          0.0,
+          0.498887651569859
+        ],
+        "color": {
+          "hex": "#52C89F",
+          "rgb": [
+            82,
+            200,
+            159
+          ],
+          "hsv": {
+            "h_deg": 158.9,
+            "s_pct": 59.0,
+            "v_pct": 78.4
+          },
+          "name": "hijau"
+        }
+      },
+      "2": {
+        "n_images": 30,
+        "n_paper_found": 30,
+        "mean_rgb": [
+          82.86666666666666,
+          123.9,
+          200.23333333333332
+        ],
+        "std_rgb": [
+          0.3399346342395191,
+          0.30000000000000004,
+          0.42295258468165065
+        ],
+        "color": {
+          "hex": "#537CC8",
+          "rgb": [
+            83,
+            124,
+            200
+          ],
+          "hsv": {
+            "h_deg": 219.0,
+            "s_pct": 58.6,
+            "v_pct": 78.5
+          },
+          "name": "biru"
+        }
+      },
+      "3": {
+        "n_images": 30,
+        "n_paper_found": 30,
+        "mean_rgb": [
+          158.76666666666668,
+          82.2,
+          200.03333333333333
+        ],
+        "std_rgb": [
+          0.42295258468165065,
+          0.3999999999999999,
+          0.17950549357115012
+        ],
+        "color": {
+          "hex": "#9F52C8",
+          "rgb": [
+            159,
+            82,
+            200
+          ],
+          "hsv": {
+            "h_deg": 279.0,
+            "s_pct": 58.9,
+            "v_pct": 78.4
+          },
+          "name": "ungu"
+        }
+      },
+      "4": {
+        "n_images": 30,
+        "n_paper_found": 30,
+        "mean_rgb": [
+          200.0,
+          82.13333333333334,
+          143.0
+        ],
+        "std_rgb": [
+          0.0,
+          0.33993463423951903,
+          0.2581988897471611
+        ],
+        "color": {
+          "hex": "#C8528F",
+          "rgb": [
+            200,
+            82,
+            143
+          ],
+          "hsv": {
+            "h_deg": 329.0,
+            "s_pct": 58.9,
+            "v_pct": 78.4
+          },
+          "name": "merah muda"
+        }
+      },
+      "5": {
+        "n_images": 30,
+        "n_paper_found": 30,
+        "mean_rgb": [
+          200.0,
+          100.96666666666667,
+          82.16666666666667
+        ],
+        "std_rgb": [
+          0.0,
+          0.17950549357115012,
+          0.372677996249965
+        ],
+        "color": {
+          "hex": "#C86552",
+          "rgb": [
+            200,
+            101,
+            82
+          ],
+          "hsv": {
+            "h_deg": 9.6,
+            "s_pct": 58.9,
+            "v_pct": 78.4
+          },
+          "name": "merah muda"
+        }
+      }
+    },
+    "vs_csv_median": {
+      "1": {
+        "delta_rgb": [
+          -73.0,
+          10.5,
+          -35.47
+        ],
+        "delta_e76": 36.25,
+        "photo_color_name": "hijau",
+        "csv_color_name": "abu-abu kebiruan"
+      },
+      "3": {
+        "delta_rgb": [
+          -4.23,
+          -100.3,
+          11.03
+        ],
+        "delta_e76": 75.3,
+        "photo_color_name": "ungu",
+        "csv_color_name": "abu-abu kebiruan"
+      },
+      "5": {
+        "delta_rgb": [
+          69.0,
+          30.97,
+          -20.83
+        ],
+        "delta_e76": 40.95,
+        "photo_color_name": "merah muda",
+        "csv_color_name": "ungu kemerahan"
+      }
+    }
+  },
+  "csv_class_median": {
+    "5": {
+      "kelas": 0,
+      "n": 213,
+      "median_rgb": [
+        131.0,
+        70.0,
+        103.0
+      ],
+      "color": {
+        "hex": "#834667",
+        "rgb": [
+          131,
+          70,
+          103
+        ],
+        "hsv": {
+          "h_deg": 327.5,
+          "s_pct": 46.6,
+          "v_pct": 51.4
+        },
+        "name": "ungu kemerahan"
+      }
+    },
+    "3": {
+      "kelas": 1,
+      "n": 106,
+      "median_rgb": [
+        163.0,
+        182.5,
+        189.0
+      ],
+      "color": {
+        "hex": "#A3B6BD",
+        "rgb": [
+          163,
+          182,
+          189
+        ],
+        "hsv": {
+          "h_deg": 195.0,
+          "s_pct": 13.8,
+          "v_pct": 74.1
+        },
+        "name": "abu-abu kebiruan"
+      }
+    },
+    "1": {
+      "kelas": 2,
+      "n": 156,
+      "median_rgb": [
+        155.0,
+        189.5,
+        194.0
+      ],
+      "color": {
+        "hex": "#9BBEC2",
+        "rgb": [
+          155,
+          190,
+          194
+        ],
+        "hsv": {
+          "h_deg": 186.9,
+          "s_pct": 20.1,
+          "v_pct": 76.1
+        },
+        "name": "abu-abu kebiruan"
+      }
+    }
+  }
+}
