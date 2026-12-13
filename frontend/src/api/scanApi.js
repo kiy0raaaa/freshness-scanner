@@ -18,7 +18,7 @@ export function getApiBaseUrl() {
 
 /** Cek status server dan apakah calibration.json termuat. */
 export async function checkHealth() {
-  const res = await api.get("/health", { timeout: 4000 });
+  const res = await api.get("/health", { timeout: 15000 });
   return res.data;
 }
 
