@@ -5,6 +5,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BrowserMultiFormatReader } from "@zxing/browser";
 import App from "../App";
 import HistPage from "../components/HistPage";
 import ResultCard from "../components/ResultCard";
@@ -209,6 +210,9 @@ describe("Alur Scan otomatis, penolakan tanpa riwayat, dan re-arm (§5.2 & §7)"
     mockCameraStream();
 
     const fakeCanvas = document.createElement("canvas");
+    vi.spyOn(BrowserMultiFormatReader.prototype, "decodeFromCanvas").mockReturnValue({
+      getText: () => "BATCH-001",
+    });
     vi.spyOn(imageQuality, "sampleVideoRegion").mockReturnValue(makeSolidPixels(216, 27, 96));
     vi.spyOn(imageQuality, "captureVideoFrame").mockReturnValue({
       canvas: fakeCanvas,
@@ -306,6 +310,40 @@ describe("Alur Scan otomatis, penolakan tanpa riwayat, dan re-arm (§5.2 & §7)"
     await waitFor(() =>
       expect(document.getElementById("status")).toHaveTextContent("Izin kamera ditolak")
     );
+  });
+
+  it("tidak memindai warna (scan warna false) sebelum barcode terdeteksi", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockCameraStream();
+
+    const fakeCanvas = document.createElement("canvas");
+    vi.spyOn(BrowserMultiFormatReader.prototype, "decodeFromCanvas").mockImplementation(() => {
+      throw new Error("No barcode");
+    });
+    vi.spyOn(imageQuality, "sampleVideoRegion").mockReturnValue(makeSolidPixels(216, 27, 96));
+    vi.spyOn(imageQuality, "captureVideoFrame").mockReturnValue({
+      canvas: fakeCanvas,
+      width: 640,
+      height: 480,
+    });
+    const scanSpy = vi.spyOn(scanApi, "scanImage");
+
+    render(
+      <ScanPage
+        active={true}
+        calibration={CALIBRATION}
+        serverStatus="online"
+        onSaveHistory={vi.fn()}
+      />
+    );
+
+    await waitFor(() => expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalled());
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(scanSpy).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveAttribute("data-color-scan", "false");
   });
 });
 
