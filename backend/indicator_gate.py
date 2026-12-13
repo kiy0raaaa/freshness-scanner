@@ -35,8 +35,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.neighbors import KNeighborsClassifier, NearestNeighbors
+
+try:
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.neighbors import KNeighborsClassifier, NearestNeighbors
+    _HAS_SKLEARN = True
+except ImportError:
+    _HAS_SKLEARN = False
 
 logger = logging.getLogger("janganbasi.gate")
 
@@ -706,20 +711,30 @@ class V8DomainModel:
         self.y_train = np.array([r["label_kesegaran"] for r in rows])
 
         # Hitung ambang jarak Lab LOO saat load: p99 * OOD_LOO_MARGIN
-        nn_loo = NearestNeighbors(n_neighbors=2, metric="euclidean").fit(self.lab_train)
-        dists, _ = nn_loo.kneighbors(self.lab_train)
-        self.loo_p95 = float(np.percentile(dists[:, 1], 95))
-        self.loo_p99 = float(np.percentile(dists[:, 1], 99))
-        self.loo_max = float(np.max(dists[:, 1]))
-        self.ood_lab_threshold = self.loo_p99 * OOD_LOO_MARGIN
+        if _HAS_SKLEARN:
+            nn_loo = NearestNeighbors(n_neighbors=2, metric="euclidean").fit(self.lab_train)
+            dists, _ = nn_loo.kneighbors(self.lab_train)
+            loo_d = dists[:, 1]
+            self.nn_domain = NearestNeighbors(n_neighbors=1, metric="euclidean").fit(self.lab_train)
+            self.knn_clf = KNeighborsClassifier(n_neighbors=5, weights="distance").fit(
+                self.X_train, self.y_train
+            )
+            self.rf_clf = RandomForestClassifier(n_estimators=100, random_state=42).fit(
+                self.X_train, self.y_train
+            )
+        else:
+            # Fallback NumPy murni untuk lingkungan serverless tanpa scikit-learn
+            diff_sq = np.sum((self.lab_train[:, None, :] - self.lab_train[None, :, :]) ** 2, axis=-1)
+            np.fill_diagonal(diff_sq, np.inf)
+            loo_d = np.sqrt(np.min(diff_sq, axis=1))
+            self.nn_domain = None
+            self.knn_clf = None
+            self.rf_clf = None
 
-        self.nn_domain = NearestNeighbors(n_neighbors=1, metric="euclidean").fit(self.lab_train)
-        self.knn_clf = KNeighborsClassifier(n_neighbors=5, weights="distance").fit(
-            self.X_train, self.y_train
-        )
-        self.rf_clf = RandomForestClassifier(n_estimators=100, random_state=42).fit(
-            self.X_train, self.y_train
-        )
+        self.loo_p95 = float(np.percentile(loo_d, 95))
+        self.loo_p99 = float(np.percentile(loo_d, 99))
+        self.loo_max = float(np.max(loo_d))
+        self.ood_lab_threshold = self.loo_p99 * OOD_LOO_MARGIN
         logger.debug(
             "V8DomainModel loaded: n=%d, loo_p99=%.2f, ood_thresh=%.2f",
             self.n_rows,
@@ -733,7 +748,11 @@ class V8DomainModel:
         """Periksa apakah titik Lab berada di luar domain v8.
         Mengembalikan (is_ood, knn_dist, reason).
         """
-        dist = float(self.nn_domain.kneighbors([[L, a, b]], return_distance=True)[0][0][0])
+        if self.nn_domain is not None:
+            dist = float(self.nn_domain.kneighbors([[L, a, b]], return_distance=True)[0][0][0])
+        else:
+            q = np.array([L, a, b], dtype=np.float64)
+            dist = float(np.min(np.linalg.norm(self.lab_train - q, axis=1)))
         chroma = math.hypot(a, b)
         # Tolak akromatik murni (abu/hitam/putih) di luar sampel v8
         if chroma < 5.0 and (s_norm is None or s_norm < 0.05) and dist > 1.0:
@@ -750,10 +769,21 @@ class V8DomainModel:
     ) -> dict:
         """Prediksi label & probabilitas menggunakan RandomForest + k-NN."""
         feat = np.array([[r, g, b, L, a, b_star, h_deg, s_norm, v_norm]], dtype=np.float64)
-        rf_probs = self.rf_clf.predict_proba(feat)[0]
-        knn_probs = self.knn_clf.predict_proba(feat)[0]
-        classes = list(self.rf_clf.classes_)
-        avg_probs = {c: float(0.5 * rf_probs[i] + 0.5 * knn_probs[i]) for i, c in enumerate(classes)}
+        if self.rf_clf is not None and self.knn_clf is not None:
+            rf_probs = self.rf_clf.predict_proba(feat)[0]
+            knn_probs = self.knn_clf.predict_proba(feat)[0]
+            classes = list(self.rf_clf.classes_)
+            avg_probs = {c: float(0.5 * rf_probs[i] + 0.5 * knn_probs[i]) for i, c in enumerate(classes)}
+        else:
+            # Fallback NumPy k-NN (k=5, distance-weighted)
+            dists = np.linalg.norm(self.X_train - feat[0], axis=1)
+            idx5 = np.argpartition(dists, 5)[:5]
+            w = 1.0 / np.maximum(dists[idx5], 1e-6)
+            w /= np.sum(w)
+            avg_probs = {"Segar": 0.0, "Mulai Menurun": 0.0, "Basi": 0.0}
+            for i, wi in zip(idx5, w):
+                lbl = str(self.y_train[i])
+                avg_probs[lbl] = avg_probs.get(lbl, 0.0) + float(wi)
         best_label = max(avg_probs, key=avg_probs.get)
         return {
             "label": best_label,
