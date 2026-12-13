@@ -1,0 +1,29 @@
+[SCAN_DIAGNOSTIC]
+frame_size: 1659x2212
+
+[CALIBRATION]
+version: 2026-12-13
+source: default-literature
+c_min: 10.0
+dab_max: 85.0
+conf_min: 0.05
+v8_rows: 3995 (loo_p99=6.20, ood_thresh=12.41)
+
+[ROI]
+paper_area_ratio: 0.0677
+wb_ok: False
+roi_rgb: [119, 80, 71]
+
+[COLOR]
+L: 38.05
+a: 15.15
+b: 11.93
+chroma: 19.29
+hue_lab: 38.23
+hue_unwrapped: 398.23
+
+[RESULT]
+accepted: True
+label: Segar
+confidence: 1.0
+patch_stats: {'total_patches': 10, 'in_domain_patches': 6, 'in_domain_ratio': 0.6, 'median_knn_dist': 0.5921, 'probabilities': {np.str_('Basi'): 0.0, np.str_('Mulai Menurun'): 0.0, np.str_('Segar'): 1.0}}
