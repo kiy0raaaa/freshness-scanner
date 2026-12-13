@@ -231,32 +231,6 @@ export default function CameraCapture({
         setColorScanEnabled(true);
       }
 
-      const barcodeActive =
-        lastBarcodeRef.current !== null && now - barcodeSeenAtRef.current <= BARCODE_GRACE_MS;
-
-      if (!barcodeActive) {
-        if (lastBarcodeRef.current !== null) {
-          lastBarcodeRef.current = null;
-          barcodeSeenAtRef.current = 0;
-        }
-        setColorScanEnabled(false);
-        stableFramesRef.current = [];
-        setScanningLine(false);
-        if (!armedRef.current) {
-          if (missingSinceRef.current === null) missingSinceRef.current = now;
-          if (now - missingSinceRef.current >= rearmMissingMs) {
-            armedRef.current = true;
-            missingSinceRef.current = null;
-            setStatusText(STATUS_READY);
-          } else {
-            setStatusText(STATUS_SAVED);
-          }
-        } else {
-          setStatusText(STATUS_READY);
-        }
-        return;
-      }
-
       const crop = computeViewfinderCrop();
       const pixels = sampleVideoRegion(video, crop, sampleCanvas);
       const gate = evaluateTahapF(pixels, calibration, prevCenterRef.current);
