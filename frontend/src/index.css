@@ -136,6 +136,9 @@ body.home:not(.scrolled) .bar{
   background:linear-gradient(135deg,var(--a),var(--b));
   color:var(--on);
 }
+.hero.has-catalog .slide{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--a) 62%,transparent),color-mix(in srgb,var(--b) 48%,transparent));
+}
 .slide>*{position:relative;z-index:2}
 .slide h3{font-size:24px;line-height:36px;font-weight:700}
 .slide p{font-size:15px;line-height:22px}
