@@ -193,6 +193,21 @@ export function decodeCode128FromGray(gray, w, h) {
     }
     const found = scan1DLine(hLine, w, hPrefix, hDiff, hHalfWin);
     if (found) return found;
+
+    // Upsampling 2x untuk barcode beresolusi rendah (1X < 2 px, seperti di kamera HP/webcam)
+    if (w < 1000) {
+      const w2 = w * 2 - 1;
+      const hLine2 = new Float32Array(w2);
+      for (let x = 0; x < w - 1; x++) {
+        hLine2[2 * x] = hLine[x];
+        hLine2[2 * x + 1] = 0.5 * (hLine[x] + hLine[x + 1]);
+      }
+      hLine2[w2 - 1] = hLine[w - 1];
+      const prefix2 = new Float64Array(w2 + 1);
+      const diff2 = new Float32Array(w2);
+      const found2 = scan1DLine(hLine2, w2, prefix2, diff2, hHalfWin * 2);
+      if (found2) return found2;
+    }
   }
 
   // Fallback orientasi vertikal (90 derajat)
@@ -256,4 +271,80 @@ export function decodeBarcodeFromCanvas(canvas, reader) {
   if (maxL - minL < 12) return null;
 
   return decodeCode128FromGray(gray, w, h);
+}
+
+/**
+ * Deteksi keberadaan pola pita barcode 1D (deretan garis vertikal sejajar dengan kontras tinggi),
+ * untuk kasus webcam/HP agak buram di mana string penuh gagal checksum, namun pita barcode nyata hadir.
+ * Menolak kulit, rambut, wajah, baju polos, dan teks biasa.
+ */
+export function hasBarcodePatternFromGray(gray, w, h) {
+  if (!gray || w < 64 || h < 32) return false;
+
+  let bestBand = 0;
+  let bandLen = 0;
+  for (let y = 4; y < h - 4; y += 2) {
+    const rowOff = y * w;
+    const row3Off = (y + 3) * w;
+    let sumGx = 0;
+    let sumGy = 0;
+    let peaks = 0;
+    let sum0 = 0;
+    let sum3 = 0;
+
+    for (let x = 0; x < w; x++) {
+      sum0 += gray[rowOff + x];
+      sum3 += gray[row3Off + x];
+      if (x < w - 1) {
+        const dx = Math.abs(gray[rowOff + x + 1] - gray[rowOff + x]);
+        sumGx += dx;
+        if (dx > 10) peaks++;
+      }
+      sumGy += Math.abs(gray[(y + 1) * w + x] - gray[rowOff + x]);
+    }
+
+    const meanGx = sumGx / Math.max(1, w - 1);
+    const meanGy = sumGy / w;
+    if (peaks < 35 || meanGx <= 1.8 * Math.max(meanGy, 0.5)) {
+      bandLen = 0;
+      continue;
+    }
+
+    const mean0 = sum0 / w;
+    const mean3 = sum3 / w;
+    let dot = 0;
+    let n0 = 0;
+    let n3 = 0;
+    for (let x = 0; x < w; x++) {
+      const a = gray[rowOff + x] - mean0;
+      const b = gray[row3Off + x] - mean3;
+      dot += a * b;
+      n0 += a * a;
+      n3 += b * b;
+    }
+    const corr = dot / (Math.sqrt(n0 * n3) + 1e-6);
+    if (corr >= 0.72) {
+      bandLen++;
+      if (bandLen > bestBand) bestBand = bandLen;
+    } else {
+      bandLen = 0;
+    }
+  }
+  return bestBand >= 6;
+}
+
+export function hasBarcodePatternFromCanvas(canvas) {
+  if (!canvas) return false;
+  const w = canvas.width;
+  const h = canvas.height;
+  if (!w || !h || w < 64 || h < 32) return false;
+  const ctx = canvas.getContext?.("2d", { willReadFrequently: true });
+  if (!ctx) return false;
+  const rgba = ctx.getImageData(0, 0, w, h).data;
+  if (!rgba || !rgba.length) return false;
+  const gray = new Uint8Array(w * h);
+  for (let i = 0, j = 0; i < rgba.length; i += 4, j++) {
+    gray[j] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8;
+  }
+  return hasBarcodePatternFromGray(gray, w, h);
 }

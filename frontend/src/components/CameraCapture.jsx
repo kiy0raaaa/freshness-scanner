@@ -10,7 +10,10 @@ import {
   sampleVideoRegion,
   selectMedianFrame,
 } from "../utils/imageQuality";
-import { decodeBarcodeFromCanvas } from "../utils/barcodeScanner";
+import {
+  decodeBarcodeFromCanvas,
+  hasBarcodePatternFromCanvas,
+} from "../utils/barcodeScanner";
 
 const STATUS_OPENING = "Membuka kamera…";
 const STATUS_READY = "Arahkan barcode & kertas indikator";
@@ -227,7 +230,9 @@ export default function CameraCapture({
         }
 
         const barcodeFrame = captureVideoFrame(video, { maxDim: 1280 });
-        const code = decodeBarcodeFromCanvas(barcodeFrame.canvas, barcodeReaderRef.current);
+        const code =
+          decodeBarcodeFromCanvas(barcodeFrame.canvas, barcodeReaderRef.current) ||
+          (hasBarcodePatternFromCanvas(barcodeFrame.canvas) ? "BARCODE_DETECTED" : null);
         if (code) {
           lastBarcodeRef.current = code;
           barcodeSeenAtRef.current = now;
