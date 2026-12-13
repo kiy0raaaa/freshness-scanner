@@ -17,7 +17,7 @@ const STATUS_READY = "Arahkan barcode & kertas indikator";
 const STATUS_BARCODE_OK = "Barcode terdeteksi — memindai warna kertas…";
 const STATUS_SCANNING = "Memindai…";
 const STATUS_SAVED = "Tersimpan. Siapkan produk berikutnya";
-const BARCODE_GRACE_MS = 3000;
+const BARCODE_GRACE_MS = 5000;
 
 export default function CameraCapture({
   active = true,
@@ -210,8 +210,8 @@ export default function CameraCapture({
       const video = videoRef.current;
       if (!video || !video.videoWidth) return;
 
-      // 1. Baca barcode berkala (setiap ~600ms) tanpa memblokir atau membebani loop scan warna
-      if (now - lastBarcodeAttemptRef.current >= 600) {
+      // 1. Scan barcode dulu: scan warna hanya aktif (true) jika barcode terdeteksi
+      if (now - lastBarcodeAttemptRef.current >= 350) {
         lastBarcodeAttemptRef.current = now;
         if (!barcodeReaderRef.current) {
           const hints = new Map();
@@ -233,6 +233,32 @@ export default function CameraCapture({
           barcodeSeenAtRef.current = now;
           setColorScanEnabled(true);
         }
+      }
+
+      const barcodeActive =
+        lastBarcodeRef.current !== null && now - barcodeSeenAtRef.current <= BARCODE_GRACE_MS;
+
+      if (!barcodeActive) {
+        if (lastBarcodeRef.current !== null) {
+          lastBarcodeRef.current = null;
+          barcodeSeenAtRef.current = 0;
+        }
+        setColorScanEnabled(false);
+        stableFramesRef.current = [];
+        setScanningLine(false);
+        if (!armedRef.current) {
+          if (missingSinceRef.current === null) missingSinceRef.current = now;
+          if (now - missingSinceRef.current >= rearmMissingMs) {
+            armedRef.current = true;
+            missingSinceRef.current = null;
+            setStatusText(STATUS_READY);
+          } else {
+            setStatusText(STATUS_SAVED);
+          }
+        } else {
+          setStatusText(STATUS_READY);
+        }
+        return;
       }
 
       const crop = computeViewfinderCrop();

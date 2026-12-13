@@ -492,6 +492,8 @@ class IndicatorGate:
             ry1 = max(ry0 + 1, min(H, int(round((cy + ch_n) * H))))
             v8_model = get_v8_model()
             if v8_model is not None:
+                if self._face_overlaps(img, (float(rx0), float(ry0), float(rx1 - rx0), float(ry1 - ry0))):
+                    return self._reject("face", L=frame_L, glare=glare)
                 patch_res = analyze_patches(
                     img[ry0:ry1, rx0:rx1], v8_model, t0=t0, is_explicit_crop=True
                 )
@@ -929,6 +931,19 @@ def analyze_patches(
 
             lab_px = bgr_to_lab(valid_bgr.reshape(-1, 1, 3)).reshape(-1, 3)
             med_L, med_a, med_b_star = [float(x) for x in np.median(lab_px, axis=0)]
+
+            # Veto kulit/rambut pada patch: tolak kulit terang/hangat & rambut sangat gelap
+            if med_L < 22.0:
+                ood_count += 1
+                continue
+            h_lab_p = lab_hue(med_a, med_b_star)
+            if 48.0 <= med_L <= 88.0 and 20.0 <= h_lab_p <= 65.0 and math.hypot(med_a, med_b_star) < 35.0:
+                ycrcb_p = cv2.cvtColor(valid_bgr.reshape(-1, 1, 3), cv2.COLOR_BGR2YCrCb)
+                cr_p, cb_p = ycrcb_p[..., 1], ycrcb_p[..., 2]
+                skin_p = (cr_p >= SKIN_CR[0]) & (cr_p <= SKIN_CR[1]) & (cb_p >= SKIN_CB[0]) & (cb_p <= SKIN_CB[1])
+                if float(skin_p.mean()) > 0.50:
+                    ood_count += 1
+                    continue
 
             is_ood, knn_dist, ood_reason = v8_model.check_ood(med_L, med_a, med_b_star, med_s)
             if is_ood:

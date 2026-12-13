@@ -179,3 +179,18 @@ def test_8_api_scan_with_crop_returns_segar():
     body = r.json()["data"]
     assert body["accepted"] is True
     assert body["label"] == "Segar"
+
+
+def test_9_reject_skin_hair_and_clothes_on_explicit_crop(gate):
+    """Kulit tangan, rambut gelap, dan baju abu/hitam pada crop eksplisit tetap ditolak."""
+    # Kulit (BGR)
+    skin = np.full((300, 300, 3), (128, 158, 204), dtype=np.uint8)
+    assert gate.analyze(skin, crop=(0.2, 0.2, 0.6, 0.6))["accepted"] is False
+
+    # Rambut gelap (BGR)
+    hair = np.full((300, 300, 3), (25, 22, 20), dtype=np.uint8)
+    assert gate.analyze(hair, crop=(0.2, 0.2, 0.6, 0.6))["accepted"] is False
+
+    # Baju abu-abu (BGR)
+    shirt = np.full((300, 300, 3), (140, 140, 140), dtype=np.uint8)
+    assert gate.analyze(shirt, crop=(0.2, 0.2, 0.6, 0.6))["accepted"] is False
