@@ -26,6 +26,7 @@ export default function CameraCapture({
   lastFeedback = null,
   onTriggerScan,
   onTriggerBarcode,
+  onAlert,
 }) {
   const containerRef = useRef(null);
   const viewfinderRef = useRef(null);
@@ -50,6 +51,7 @@ export default function CameraCapture({
   const barcodeReaderRef = useRef(null);
   const lastBarcodeRef = useRef(null);
   const barcodeSeenAtRef = useRef(0);
+  const lastAlertAtRef = useRef(0);
   const [colorScanEnabled, setColorScanEnabled] = useState(false);
 
   useEffect(() => {
@@ -300,6 +302,12 @@ export default function CameraCapture({
         setScanningLine(false);
         if (gate.reason === "too_dark") {
           setStatusText("Terlalu gelap, tambah cahaya");
+        } else if (gate.reason === "out_of_domain") {
+          setStatusText("Warna di luar domain kalibrasi");
+          if (now - lastAlertAtRef.current >= 3000) {
+            lastAlertAtRef.current = now;
+            onAlert?.("Warna di luar domain kalibrasi!");
+          }
         } else if (gate.reason === "not_uniform") {
           setStatusText("Posisikan kertas lebih merata di kotak");
         } else {
@@ -329,7 +337,7 @@ export default function CameraCapture({
     }, 200);
 
     return () => clearInterval(timer);
-  }, [active, ready, loading, calibration, serverStatus, computeViewfinderCrop, onTriggerScan, onTriggerBarcode]);
+  }, [active, ready, loading, calibration, serverStatus, computeViewfinderCrop, onTriggerScan, onTriggerBarcode, onAlert]);
 
   return (
     <>

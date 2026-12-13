@@ -20,10 +20,11 @@ function mapRejectMessage(reason) {
       return "Warna kertas belum merata";
     case "low_confidence":
       return "Kertas belum terbaca";
+    case "out_of_palette":
+      return "Warna di luar domain kalibrasi";
     case "no_paper":
     case "skin":
     case "face":
-    case "out_of_palette":
     default:
       return "Arahkan produk ke kamera";
   }
@@ -35,6 +36,7 @@ export default function ScanPage({
   calibration = null,
   serverStatus = "checking",
   onSaveHistory,
+  notify,
 }) {
   const inFlightRef = useRef(false);
   const [loading, setLoading] = useState(false);
@@ -60,11 +62,15 @@ export default function ScanPage({
         const data = await scanImage(file);
 
         if (!data?.accepted) {
+          const msg = mapRejectMessage(data?.reason);
+          if (data?.reason === "out_of_palette") {
+            notify?.("Warna di luar domain kalibrasi!", "err");
+          }
           setLastFeedback({
             key: Date.now(),
             accepted: false,
             reason: data?.reason || "no_paper",
-            message: mapRejectMessage(data?.reason),
+            message: msg,
           });
           return;
         }
@@ -175,6 +181,7 @@ export default function ScanPage({
         lastFeedback={lastFeedback}
         onTriggerScan={handleTriggerScan}
         onTriggerBarcode={handleTriggerBarcode}
+        onAlert={(msg) => notify?.(msg, "err")}
       />
 
       <div className="prev">

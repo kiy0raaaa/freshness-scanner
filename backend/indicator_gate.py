@@ -415,20 +415,33 @@ class IndicatorGate:
             return self._reject("glare", L=frame_L, glare=glare)
 
         # 2. Segmentasi kertas -------------------------------------------------
-        mask = (Cc >= th["c_min"]).astype(np.uint8) * 255
-        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
-        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        if not contours:
+        def _find_paper_contour(chroma_map: np.ndarray, c_thresh: float):
+            m = (chroma_map >= c_thresh).astype(np.uint8) * 255
+            m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+            m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+            cnts, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            if not cnts:
+                return None, 0.0, (0, 0, 0, 0), 0.0
+            c = max(cnts, key=cv2.contourArea)
+            a_val = float(cv2.contourArea(c))
+            x, y, w, h = cv2.boundingRect(c)
+            ar = a_val / float(H * W)
+            rc = a_val / float(w * h) if w and h else 0.0
+            return c, ar, (x, y, w, h), rc
+
+        cnt, area_ratio, (bx, by, bw, bh), rect = _find_paper_contour(Cc, th["c_min"])
+        if cnt is None or area_ratio > AREA_MAX:
+            # Fallback relatif terhadap tepi frame (menangani pencahayaan hangat saat c_min rendah)
+            pad = max(2, min(H, W) // 20)
+            border_a = np.concatenate([ac[:pad, :].ravel(), ac[-pad:, :].ravel(), ac[:, :pad].ravel(), ac[:, -pad:].ravel()])
+            border_b = np.concatenate([bc[:pad, :].ravel(), bc[-pad:, :].ravel(), bc[:, :pad].ravel(), bc[:, -pad:].ravel()])
+            c_rel = np.hypot(ac - float(np.median(border_a)), bc - float(np.median(border_b)))
+            cnt, area_ratio, (bx, by, bw, bh), rect = _find_paper_contour(c_rel, max(th["c_min"], 10.0))
+
+        if cnt is None:
             reason = "too_dark" if frame_L < th["L_min"] else "no_paper"
             return self._reject(reason, L=frame_L, glare=glare)
 
-        cnt = max(contours, key=cv2.contourArea)
-        area = float(cv2.contourArea(cnt))
-        bx, by, bw, bh = cv2.boundingRect(cnt)
-        frame_area = float(H * W)
-        area_ratio = area / frame_area
-        rect = area / float(bw * bh) if bw and bh else 0.0
         if (bw < MIN_SIDE_PX or bh < MIN_SIDE_PX or area_ratio < AREA_MIN
                 or area_ratio > AREA_MAX or rect < th["rect_min"]):
             reason = "too_dark" if frame_L < th["L_min"] else "no_paper"

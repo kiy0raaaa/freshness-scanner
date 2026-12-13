@@ -571,7 +571,7 @@ def main():
 
     # --- ambang ---
     palest = min(stats.values(), key=lambda st: st["C_p5"])
-    c_min = max(25.0, 0.6 * palest["C_p5"])
+    c_min = max(8.0, 0.6 * palest["C_p5"])
     within = [dab(s["a"], s["b"], stats[s["label"]]["a"], stats[s["label"]]["b"]) for s in kept]
     dab_max = 1.5 * percentile(within, 0.95)
     std_by_class = [max(statistics.pstdev([s["a"] for s in kept if s["label"] == l]),
@@ -676,15 +676,23 @@ def main():
         active_source = "default-literature"
     else:
         print(f"\n[TANGGA] Tangga CSV dipakai (ladder_end={ladder_end}, C* max {csv_max_c:.1f} "
-              f">= c_min {LITERATURE_THRESHOLDS['c_min']:.0f}).")
+              f">= c_min {c_min:.1f}).")
+        # Hitung hue_lo / hue_hi dari batas teroptimasi di ruang u
+        sorted_by_u = sorted(stats.items(), key=lambda kv: kv[1]["u"])
+        class_bounds = {}
+        for idx, (lbl, st) in enumerate(sorted_by_u):
+            lo = 92.0 if idx == 0 else round(bounds[idx - 1], 2)
+            hi = 394.0 if idx == len(sorted_by_u) - 1 else round(bounds[idx], 2)
+            class_bounds[st["skala"]] = (lo, hi)
+
         active_classes = {
             str(st["skala"]): {
                 "skala": st["skala"], "label": label, "hex": None, "rgb": None,
                 "L": round(st["L"], 2), "a": round(st["a"], 2), "b": round(st["b"], 2),
                 "C": round(st["C"], 2), "h_deg": round(st["h_deg"], 2), "u": round(st["u"], 2),
-                "hue_lo": windows_map.get(st["skala"], {}).get("hue_lo"),
-                "hue_hi": windows_map.get(st["skala"], {}).get("hue_hi"),
-                "c_floor": windows_map.get(st["skala"], {}).get("c_floor", round(c_min, 1)),
+                "hue_lo": class_bounds[st["skala"]][0],
+                "hue_hi": class_bounds[st["skala"]][1],
+                "c_floor": round(max(6.0, 0.6 * st["C_p5"]), 1),
                 "n": st["n"],
                 "C_p5": round(st["C_p5"], 2),
                 "source": "csv" if st["n"] >= 10 else "csv:low_sample",

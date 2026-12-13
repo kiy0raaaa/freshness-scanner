@@ -102,6 +102,7 @@ export default function App() {
           calibration={calibration}
           serverStatus={serverStatus}
           onSaveHistory={addHistory}
+          notify={notify}
         />
 
         <HistPage

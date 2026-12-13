@@ -124,6 +124,7 @@ export function evaluateTahapF(pixels, calibration, prevCenterAb = null) {
   let sumA = 0;
   let sumB = 0;
   let validCount = 0;
+  let anyChromaCount = 0;
 
   const validLs = [];
   const validAs = [];
@@ -161,6 +162,9 @@ export function evaluateTahapF(pixels, calibration, prevCenterAb = null) {
       matchesClass = true;
     }
 
+    if (chroma >= cMin) {
+      anyChromaCount++;
+    }
     if (matchesClass) {
       validCount++;
       validLs.push(L);
@@ -197,7 +201,7 @@ export function evaluateTahapF(pixels, calibration, prevCenterAb = null) {
 
   let reason = null;
   if (!brightEnough) reason = "too_dark";
-  else if (!hasColor) reason = "no_paper";
+  else if (!hasColor) reason = anyChromaCount / total >= 0.25 ? "out_of_domain" : "no_paper";
   else if (!uniform) reason = "not_uniform";
 
   return {
