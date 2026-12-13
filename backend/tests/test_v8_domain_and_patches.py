@@ -194,3 +194,22 @@ def test_9_reject_skin_hair_and_clothes_on_explicit_crop(gate):
     # Baju abu-abu (BGR)
     shirt = np.full((300, 300, 3), (140, 140, 140), dtype=np.uint8)
     assert gate.analyze(shirt, crop=(0.2, 0.2, 0.6, 0.6))["accepted"] is False
+
+
+def test_10_purple_shades_map_to_scale_4_and_blue_to_scale_3(gate):
+    """Kertas ungu (pucat, sedang, pekat) -> skala 4/5 Cukup Segar; biru dominan -> skala 3/5."""
+    for bgr in [
+        (165, 90, 138),   # ungu sedang (RGB 138,90,165)
+        (195, 145, 175),  # ungu pucat  (RGB 175,145,195)
+        (125, 50, 105),   # ungu pekat  (RGB 105,50,125)
+    ]:
+        img = np.full((300, 300, 3), bgr, dtype=np.uint8)
+        res = gate.analyze(img, crop=(0.2, 0.2, 0.6, 0.6))
+        assert res["accepted"] is True
+        assert res["skala"] == 4, f"Expected skala 4 (Ungu) for BGR {bgr}, got {res}"
+
+    # Biru dominan (RGB 80, 130, 200 -> BGR 200, 130, 80)
+    blue = np.full((300, 300, 3), (200, 130, 80), dtype=np.uint8)
+    res_b = gate.analyze(blue, crop=(0.2, 0.2, 0.6, 0.6))
+    assert res_b["accepted"] is True
+    assert res_b["skala"] == 3

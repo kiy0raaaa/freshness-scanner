@@ -20,7 +20,7 @@ const STATUS_READY = "Arahkan barcode & kertas indikator";
 const STATUS_BARCODE_OK = "Barcode terdeteksi — memindai warna kertas…";
 const STATUS_SCANNING = "Memindai…";
 const STATUS_SAVED = "Tersimpan. Siapkan produk berikutnya";
-const BARCODE_GRACE_MS = 5000;
+const BARCODE_GRACE_MS = 2500;
 
 export default function CameraCapture({
   active = true,
@@ -69,6 +69,7 @@ export default function CameraCapture({
   useEffect(() => {
     if (!lastFeedback) return;
     if (lastFeedback.accepted) {
+      cooldownUntilRef.current = Date.now() + 1800;
       armedRef.current = false;
       lastSavedIndexRef.current = lastFeedback.index ?? null;
       missingSinceRef.current = null;
@@ -76,7 +77,7 @@ export default function CameraCapture({
       setScanningLine(false);
       setStatusText(STATUS_SAVED);
     } else if (lastFeedback.message) {
-      cooldownUntilRef.current = Date.now() + 700;
+      cooldownUntilRef.current = Date.now() + 1500;
       stableFramesRef.current = [];
       setScanningLine(false);
       setStatusText(lastFeedback.message);
@@ -196,8 +197,8 @@ export default function CameraCapture({
 
     const sampleCanvas = document.createElement("canvas");
     const th = calibration.thresholds || {};
-    const requiredStable = Math.max(2, Math.min(Number(th.stable_frames || 2), 2));
-    const rearmMissingMs = Number(th.rearm_missing_s || 0.8) * 1000;
+    const requiredStable = Math.max(3, Math.min(Number(th.stable_frames || 3), 3));
+    const rearmMissingMs = Math.max(1000, Number(th.rearm_missing_s || 1.0) * 1000);
     const rearmIndexDelta = Number(th.rearm_index_delta || 0.5);
 
     const timer = setInterval(() => {

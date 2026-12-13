@@ -305,7 +305,7 @@ export function hasBarcodePatternFromGray(gray, w, h) {
 
     const meanGx = sumGx / Math.max(1, w - 1);
     const meanGy = sumGy / w;
-    if (peaks < 35 || meanGx <= 1.8 * Math.max(meanGy, 0.5)) {
+    if (peaks < 42 || meanGx <= 1.8 * Math.max(meanGy, 0.5)) {
       bandLen = 0;
       continue;
     }
@@ -323,14 +323,14 @@ export function hasBarcodePatternFromGray(gray, w, h) {
       n3 += b * b;
     }
     const corr = dot / (Math.sqrt(n0 * n3) + 1e-6);
-    if (corr >= 0.72) {
+    if (corr >= 0.78) {
       bandLen++;
       if (bandLen > bestBand) bestBand = bandLen;
     } else {
       bandLen = 0;
     }
   }
-  return bestBand >= 6;
+  return bestBand >= 8;
 }
 
 export function hasBarcodePatternFromCanvas(canvas) {

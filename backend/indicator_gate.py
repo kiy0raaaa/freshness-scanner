@@ -795,16 +795,26 @@ class V8DomainModel:
         Mengembalikan (is_ood, knn_dist, reason).
         """
         if self.nn_domain is not None:
-            dist = float(self.nn_domain.kneighbors([[L, a, b]], return_distance=True)[0][0][0])
+            dists, idxs = self.nn_domain.kneighbors([[L, a, b]], return_distance=True)
+            dist = float(dists[0][0])
+            near_idx = int(idxs[0][0])
         else:
             q = np.array([L, a, b], dtype=np.float64)
-            dist = float(np.min(np.linalg.norm(self.lab_train - q, axis=1)))
+            all_d = np.linalg.norm(self.lab_train - q, axis=1)
+            near_idx = int(np.argmin(all_d))
+            dist = float(all_d[near_idx])
         chroma = math.hypot(a, b)
         # Tolak akromatik murni (abu/hitam/putih) di luar sampel v8
         if chroma < 5.0 and (s_norm is None or s_norm < 0.05) and dist > 1.0:
             return True, dist, f"achromatic(C={chroma:.2f})"
-        if dist > self.ood_lab_threshold:
-            return True, dist, f"lab_dist={dist:.2f}>{self.ood_lab_threshold:.2f}"
+        # Beri toleransi kepucatan/kepekatan (1.35x) bila Hue CIELAB searah dengan tetangga v8
+        near_a, near_b = float(self.lab_train[near_idx, 1]), float(self.lab_train[near_idx, 2])
+        eff_thresh = self.ood_lab_threshold
+        if chroma >= 5.5 and math.hypot(near_a, near_b) >= 5.0:
+            if circular_hue_distance(lab_hue(a, b), lab_hue(near_a, near_b)) <= 18.0:
+                eff_thresh = self.ood_lab_threshold * 1.35
+        if dist > eff_thresh:
+            return True, dist, f"lab_dist={dist:.2f}>{eff_thresh:.2f}"
         if s_norm is not None and chroma < SEGAR_C_MIN and s_norm < SEGAR_S_MIN and dist > self.loo_p95:
             return True, dist, f"low_chroma(C={chroma:.2f},S={s_norm:.2f})"
         return False, dist, "in_domain"
@@ -932,12 +942,13 @@ def analyze_patches(
             lab_px = bgr_to_lab(valid_bgr.reshape(-1, 1, 3)).reshape(-1, 3)
             med_L, med_a, med_b_star = [float(x) for x in np.median(lab_px, axis=0)]
 
-            # Veto kulit/rambut pada patch: tolak kulit terang/hangat & rambut sangat gelap
-            if med_L < 22.0:
+            # Veto kulit/rambut pada patch: izinkan indikator pekat (C* >= 12, L* >= 14) namun tolak rambut/hitam
+            patch_chroma = math.hypot(med_a, med_b_star)
+            if med_L < 14.0 or (med_L < 22.0 and patch_chroma < 12.0):
                 ood_count += 1
                 continue
             h_lab_p = lab_hue(med_a, med_b_star)
-            if 48.0 <= med_L <= 88.0 and 20.0 <= h_lab_p <= 65.0 and math.hypot(med_a, med_b_star) < 35.0:
+            if 48.0 <= med_L <= 88.0 and 20.0 <= h_lab_p <= 65.0 and patch_chroma < 35.0:
                 ycrcb_p = cv2.cvtColor(valid_bgr.reshape(-1, 1, 3), cv2.COLOR_BGR2YCrCb)
                 cr_p, cb_p = ycrcb_p[..., 1], ycrcb_p[..., 2]
                 skin_p = (cr_p >= SKIN_CR[0]) & (cr_p <= SKIN_CR[1]) & (cb_p >= SKIN_CB[0]) & (cb_p <= SKIN_CB[1])
@@ -1002,13 +1013,36 @@ def analyze_patches(
     r8, g8, b8 = lab_to_srgb255(med_L, med_a, med_b_star)
     avg_conf = float(np.mean([p["pred"]["confidence"] for p in winner_patches]))
     med_knn_dist = float(np.median([p["knn_dist"] for p in winner_patches]))
-    skala = LABEL_TO_SKALA.get(winner_label, 3)
+
+    # Selaraskan skala 1-5 terhadap warna indikator (5=Merah-pink, 4=Ungu, 3=Biru, 2=Hijau, 1=Kuning)
+    if winner_label == "Segar":
+        if 294.0 <= h_deg < 342.0 and med_b_star < -4.0:
+            skala = 4
+            out_label = "Cukup Segar"
+        else:
+            skala = 5
+            out_label = "Segar"
+    elif winner_label == "Mulai Menurun":
+        # Ungu (bukan dominan biru): a* positif jelas & H_lab di rentang ungu 294-345 deg
+        if 294.0 <= h_deg < 345.0 and med_a > 4.0 and med_b_star < -4.0:
+            skala = 4
+            out_label = "Cukup Segar"
+        else:
+            skala = 3
+            out_label = "Mulai Menurun"
+    else:
+        if 124.0 <= h_deg < 229.0:
+            skala = 2
+            out_label = "Basi"
+        else:
+            skala = 1
+            out_label = "Basi"
 
     return {
         "accepted": True,
         "reason": None,
         "skala": skala,
-        "label": winner_label,
+        "label": out_label,
         "index": float(skala),
         "confidence": round(avg_conf, 4),
         "color": {
