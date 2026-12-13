@@ -74,6 +74,7 @@ MARKER_CORE_SLICE = (139, 211)  # ROI inti 60 % (72x72 px)
 _CASCADE_PATH = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
 
 # --- Konstanta domain v8 & multi-patch ROI (dengan asal angka) --------------
+V8_NPZ_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v8_reference.npz")
 V8_DATASET_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "data",
@@ -501,6 +502,26 @@ class IndicatorGate:
                     "h": round(ch_n, 4),
                 }
                 return patch_res
+            roi_sub = img[ry0:ry1, rx0:rx1].astype(np.float64)
+            box_norm = {
+                "x": round(cx, 4),
+                "y": round(cy, 4),
+                "w": round(cw_n, 4),
+                "h": round(ch_n, 4),
+            }
+            blur_var = float(cv2.Laplacian(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
+            return self._score_roi(
+                roi=roi_sub,
+                wb_ok=False,
+                gains=np.ones(3, dtype=np.float64),
+                glare=glare,
+                blur_var=blur_var,
+                box_norm=box_norm,
+                face_img=img,
+                face_paper_box=(float(rx0), float(ry0), float(rx1 - rx0), float(ry1 - ry0)),
+                t0=t0,
+                marker_used=False,
+            )
 
         if glare > th["glare_max"]:
             return self._reject("glare", L=frame_L, glare=glare)
@@ -682,42 +703,69 @@ class IndicatorGate:
 class V8DomainModel:
     """Model domain & klasifikasi berbasis dataset v8 (3.995 baris)."""
 
-    def __init__(self, csv_path: str = V8_DATASET_PATH):
+    def __init__(self, csv_path: str = V8_DATASET_PATH, npz_path: str = V8_NPZ_PATH):
         self.csv_path = csv_path
-        with open(csv_path, newline="", encoding="utf-8") as f:
-            rows = list(csv.DictReader(f))
-        if not rows:
-            raise ValueError(f"Dataset v8 kosong: {csv_path}")
+        self.npz_path = npz_path
 
-        self.n_rows = len(rows)
-        self.lab_train = np.array(
-            [[float(r["L_star"]), float(r["a_star"]), float(r["b_star"])] for r in rows],
-            dtype=np.float64,
-        )
-        self.X_train = np.array(
-            [
+        if npz_path and os.path.isfile(npz_path):
+            data = np.load(npz_path, allow_pickle=False)
+            self.X_train = data["X_train"].astype(np.float64)
+            self.lab_train = self.X_train[:, 3:6]
+            labels = [str(x) for x in data["labels"]]
+            self.y_train = np.array([labels[int(i)] for i in data["y_id"]])
+            self.n_rows = int(len(self.X_train))
+            self.loo_p95 = float(data["loo_p95"])
+            self.loo_p99 = float(data["loo_p99"])
+            self.loo_max = float(data["loo_max"])
+            self.ood_lab_threshold = self.loo_p99 * OOD_LOO_MARGIN
+        else:
+            with open(csv_path, newline="", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+            if not rows:
+                raise ValueError(f"Dataset v8 kosong: {csv_path}")
+
+            self.n_rows = len(rows)
+            self.lab_train = np.array(
+                [[float(r["L_star"]), float(r["a_star"]), float(r["b_star"])] for r in rows],
+                dtype=np.float64,
+            )
+            self.X_train = np.array(
                 [
-                    float(r["R"]),
-                    float(r["G"]),
-                    float(r["B"]),
-                    float(r["L_star"]),
-                    float(r["a_star"]),
-                    float(r["b_star"]),
-                    float(r["H_deg"]),
-                    float(r["S_norm"]),
-                    float(r["V_norm"]),
-                ]
-                for r in rows
-            ],
-            dtype=np.float64,
-        )
-        self.y_train = np.array([r["label_kesegaran"] for r in rows])
+                    [
+                        float(r["R"]),
+                        float(r["G"]),
+                        float(r["B"]),
+                        float(r["L_star"]),
+                        float(r["a_star"]),
+                        float(r["b_star"]),
+                        float(r["H_deg"]),
+                        float(r["S_norm"]),
+                        float(r["V_norm"]),
+                    ]
+                    for r in rows
+                ],
+                dtype=np.float64,
+            )
+            self.y_train = np.array([r["label_kesegaran"] for r in rows])
 
-        # Hitung ambang jarak Lab LOO saat load: p99 * OOD_LOO_MARGIN
+            # Hitung ambang jarak Lab LOO secara chunked agar hemat memori
+            n = len(self.lab_train)
+            loo_d = np.empty(n, dtype=np.float64)
+            for start in range(0, n, 256):
+                end = min(n, start + 256)
+                d2 = np.sum(
+                    (self.lab_train[start:end, None, :] - self.lab_train[None, :, :]) ** 2,
+                    axis=-1,
+                )
+                for k in range(start, end):
+                    d2[k - start, k] = np.inf
+                loo_d[start:end] = np.sqrt(np.min(d2, axis=1))
+            self.loo_p95 = float(np.percentile(loo_d, 95))
+            self.loo_p99 = float(np.percentile(loo_d, 99))
+            self.loo_max = float(np.max(loo_d))
+            self.ood_lab_threshold = self.loo_p99 * OOD_LOO_MARGIN
+
         if _HAS_SKLEARN:
-            nn_loo = NearestNeighbors(n_neighbors=2, metric="euclidean").fit(self.lab_train)
-            dists, _ = nn_loo.kneighbors(self.lab_train)
-            loo_d = dists[:, 1]
             self.nn_domain = NearestNeighbors(n_neighbors=1, metric="euclidean").fit(self.lab_train)
             self.knn_clf = KNeighborsClassifier(n_neighbors=5, weights="distance").fit(
                 self.X_train, self.y_train
@@ -727,17 +775,10 @@ class V8DomainModel:
             )
         else:
             # Fallback NumPy murni untuk lingkungan serverless tanpa scikit-learn
-            diff_sq = np.sum((self.lab_train[:, None, :] - self.lab_train[None, :, :]) ** 2, axis=-1)
-            np.fill_diagonal(diff_sq, np.inf)
-            loo_d = np.sqrt(np.min(diff_sq, axis=1))
             self.nn_domain = None
             self.knn_clf = None
             self.rf_clf = None
 
-        self.loo_p95 = float(np.percentile(loo_d, 95))
-        self.loo_p99 = float(np.percentile(loo_d, 99))
-        self.loo_max = float(np.max(loo_d))
-        self.ood_lab_threshold = self.loo_p99 * OOD_LOO_MARGIN
         logger.debug(
             "V8DomainModel loaded: n=%d, loo_p99=%.2f, ood_thresh=%.2f",
             self.n_rows,
@@ -801,10 +842,10 @@ _V8_MODEL: Optional[V8DomainModel] = None
 
 
 def get_v8_model() -> Optional[V8DomainModel]:
-    """Muat V8DomainModel secara lazy jika file v8 tersedia."""
+    """Muat V8DomainModel secara lazy dari .npz atau CSV v8."""
     global _V8_MODEL
-    if _V8_MODEL is None and os.path.isfile(V8_DATASET_PATH):
-        _V8_MODEL = V8DomainModel(V8_DATASET_PATH)
+    if _V8_MODEL is None and (os.path.isfile(V8_NPZ_PATH) or os.path.isfile(V8_DATASET_PATH)):
+        _V8_MODEL = V8DomainModel(V8_DATASET_PATH, V8_NPZ_PATH)
     return _V8_MODEL
 
 
