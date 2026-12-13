@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { SCALE_GUIDE } from "../constants/scale";
 
 const SLIDE_INTERVAL = 4000;
-const CATALOG_INTERVAL = 3000;
+const FOOD_QUOTES = ["Eat well, live well.", "Safe food, safe life.", "Fresh choices, healthy days.", "Good food, good mood.", "Choose safe. Stay healthy.", "Healthy bites, brighter life.", "Check your food!"];
 
 const GUIDE_STEPS = [
   {
@@ -43,38 +43,36 @@ const READING_FACTORS = [
 
 export default function HomePage({ hidden = false }) {
   const [index, setIndex] = useState(0);
-  const [catalogIndex, setCatalogIndex] = useState(0);
+  const [touchStart, setTouchStart] = useState(null);
   const dark = document.documentElement.dataset.theme === "dark";
+  const totalSlides = SCALE_GUIDE.length + FOOD_QUOTES.length;
 
   useEffect(() => {
     if (hidden) return;
     const timer = setInterval(() => {
-      setIndex((i) => (i + 1) % SCALE_GUIDE.length);
+      setIndex((i) => (i + 1) % totalSlides);
     }, SLIDE_INTERVAL);
     return () => clearInterval(timer);
-  }, [hidden]);
+  }, [hidden, totalSlides]);
 
-  useEffect(() => {
-    if (hidden) return;
-    const timer = setInterval(() => setCatalogIndex((i) => (i + 1) % 8), CATALOG_INTERVAL);
-    return () => clearInterval(timer);
-  }, [hidden]);
+  const changeSlide = (next) => setIndex((next + totalSlides) % totalSlides);
 
   return (
     <section id="home" hidden={hidden}>
-      <div className={`hero cut${catalogIndex < 7 ? " has-catalog" : ""}`}>
-        {catalogIndex < 7 && (
-          <div className="hero-catalog" key={`${dark ? "dark" : "light"}-${catalogIndex}`}>
-            <img
-              src={`/catalog/${dark ? "dark" : "light"}/${dark ? "dark" : "light"}-catalog-${String(catalogIndex + 1).padStart(2, "0")}.jpg`}
-              alt={`Foto katalog produk ${catalogIndex + 1}`}
-            />
-            <span>Inspirasi katalog · {catalogIndex + 1}/7</span>
-          </div>
-        )}
+      <div
+        className="hero cut"
+        onPointerDown={(event) => setTouchStart(event.clientX)}
+        onPointerUp={(event) => {
+          if (touchStart === null) return;
+          const delta = event.clientX - touchStart;
+          if (Math.abs(delta) > 40) changeSlide(index + (delta < 0 ? 1 : -1));
+          setTouchStart(null);
+        }}
+        onPointerCancel={() => setTouchStart(null)}
+      >
         <div className="track" id="track" style={{ transform: `translateX(-${index * 100}%)` }}>
           {SCALE_GUIDE.map((s) => (
-            <div key={s.skala} className="slide">
+            <div key={`guide-${s.skala}`} className="slide">
               <i aria-hidden="true">{s.emoji}</i>
               <h3>
                 Skala {s.skala} · {s.nama}
@@ -82,17 +80,28 @@ export default function HomePage({ hidden = false }) {
               <p>{s.arti}</p>
             </div>
           ))}
+          {FOOD_QUOTES.map((quote, i) => (
+            <div key={`food-${i}`} className={`slide food-slide ${dark ? "dark" : "light"}`}>
+              <img
+                className="food-photo"
+                src={`/catalog/${dark ? "dark" : "light"}/${dark ? "dark" : "light"}-catalog-${String(i + 1).padStart(2, "0")}.jpg`}
+                alt={`Katalog makanan ${i + 1}`}
+                draggable="false"
+              />
+              <p className="food-quote">{quote}</p>
+            </div>
+          ))}
         </div>
       </div>
 
       <div className="dots" id="dots">
-        {SCALE_GUIDE.map((s, i) => (
+        {Array.from({ length: totalSlides }, (_, i) => (
           <button
-            key={s.skala}
+            key={i}
             type="button"
             className={i === index ? "on" : ""}
-            aria-label={`Tampilkan skala ${s.skala}`}
-            onClick={() => setIndex(i)}
+            aria-label={i < SCALE_GUIDE.length ? `Tampilkan penjelasan skala ${i + 1}` : `Tampilkan foto makanan ${i - SCALE_GUIDE.length + 1}`}
+            onClick={() => changeSlide(i)}
           />
         ))}
       </div>
