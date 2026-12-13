@@ -10,6 +10,7 @@ import {
   sampleVideoRegion,
   selectMedianFrame,
 } from "../utils/imageQuality";
+import { decodeBarcodeFromCanvas } from "../utils/barcodeScanner";
 
 const STATUS_OPENING = "Membuka kamera…";
 const STATUS_READY = "Arahkan barcode & kertas indikator";
@@ -222,17 +223,12 @@ export default function CameraCapture({
         barcodeReaderRef.current = new BrowserMultiFormatReader(hints);
       }
 
-      try {
-        const barcodeFrame = captureVideoFrame(video, { maxDim: 1280 });
-        const res = barcodeReaderRef.current.decodeFromCanvas(barcodeFrame.canvas);
-        const code = res?.getText?.()?.trim();
-        if (code) {
-          lastBarcodeRef.current = code;
-          barcodeSeenAtRef.current = now;
-          setColorScanEnabled(true);
-        }
-      } catch {
-        // Tidak ada barcode di frame ini
+      const barcodeFrame = captureVideoFrame(video, { maxDim: 1280 });
+      const code = decodeBarcodeFromCanvas(barcodeFrame.canvas, barcodeReaderRef.current);
+      if (code) {
+        lastBarcodeRef.current = code;
+        barcodeSeenAtRef.current = now;
+        setColorScanEnabled(true);
       }
 
       const barcodeActive =

@@ -53,9 +53,9 @@ def encode_code128b(text: str) -> list[int]:
 def render_barcode_png(text: str, out_path: str, module_px: int = 4, bar_h: int = 140) -> None:
     modules = encode_code128b(text)
     total_units = sum(modules)
-    quiet_px = 40
+    quiet_px = 64  # >= 16 modul agar tetap terbaca walau dipotong dekat garis batas
     img_w = total_units * module_px + quiet_px * 2
-    img_h = bar_h + 70
+    img_h = bar_h + 76
 
     img = np.full((img_h, img_w, 3), 255, dtype=np.uint8)
 
@@ -64,14 +64,18 @@ def render_barcode_png(text: str, out_path: str, module_px: int = 4, bar_h: int 
     for w in modules:
         px_w = w * module_px
         if is_bar:
-            img[20 : 20 + bar_h, x : x + px_w] = 0
+            img[22 : 22 + bar_h, x : x + px_w] = 0
         x += px_w
         is_bar = not is_bar
+
+    # Garis pandu potong tipis di luar quiet zone (tidak mengganggu pembacaan)
+    guide_color = (200, 200, 200)
+    cv2.rectangle(img, (4, 4), (img_w - 5, img_h - 5), guide_color, 1)
 
     font = cv2.FONT_HERSHEY_SIMPLEX
     label_size, _ = cv2.getTextSize(text, font, 0.75, 2)
     tx = max(10, (img_w - label_size[0]) // 2)
-    ty = 20 + bar_h + 34
+    ty = 22 + bar_h + 36
     cv2.putText(img, text, (tx, ty), font, 0.75, (0, 0, 0), 2, cv2.LINE_AA)
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
