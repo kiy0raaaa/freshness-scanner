@@ -112,8 +112,8 @@
   },
   "thresholds": {
     "c_min": 25.0,
-    "dab_max": 65.0,
-    "max_std_ab": 22.0,
+    "dab_max": 85.0,
+    "max_std_ab": 28.0,
     "skin_max": 0.1,
     "rect_min": 0.6,
     "L_min": 20.0,
