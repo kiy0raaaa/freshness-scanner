@@ -564,7 +564,7 @@ class IndicatorGate:
             marker_used=False,
         )
         if not res.get("accepted") and (
-            res.get("reason") == "out_of_palette"
+            res.get("reason") in ("out_of_palette", "not_uniform")
             or (res.get("reason") == "skin" and box_norm["w"] > 0.65)
         ):
             v8_model = get_v8_model()
