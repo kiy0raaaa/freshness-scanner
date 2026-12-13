@@ -1015,28 +1015,26 @@ def analyze_patches(
     med_knn_dist = float(np.median([p["knn_dist"] for p in winner_patches]))
 
     # Selaraskan skala 1-5 terhadap warna indikator (5=Merah-pink, 4=Ungu, 3=Biru, 2=Hijau, 1=Kuning)
-    if winner_label == "Segar":
-        if 294.0 <= h_deg < 342.0 and med_b_star < -4.0:
-            skala = 4
-            out_label = "Cukup Segar"
-        else:
-            skala = 5
-            out_label = "Segar"
-    elif winner_label == "Mulai Menurun":
-        # Ungu (bukan dominan biru): a* positif jelas & H_lab di rentang ungu 294-345 deg
-        if 294.0 <= h_deg < 345.0 and med_a > 4.0 and med_b_star < -4.0:
-            skala = 4
-            out_label = "Cukup Segar"
-        else:
-            skala = 3
-            out_label = "Mulai Menurun"
+    # Gunakan rentang hue pada calibration.json supaya label/skala sejalan
+    # dengan spektrum yang tampil di panduan: merah-pink, ungu, biru, hijau, kuning.
+    # Hue 0°/360° berada di tengah rentang merah, sehingga rentang segar melingkar.
+    if h_deg >= 352.0 or h_deg < 45.0:
+        skala = 5
+        out_label = "Segar"
+    elif 294.0 <= h_deg < 352.0:
+        skala = 4
+        out_label = "Cukup Segar"
+    elif 229.0 <= h_deg < 294.0:
+        skala = 3
+        out_label = "Kualitas Menurun"
+    elif 125.0 <= h_deg < 229.0:
+        skala = 2
+        out_label = "Basi"
     else:
-        if 124.0 <= h_deg < 229.0:
-            skala = 2
-            out_label = "Basi"
-        else:
-            skala = 1
-            out_label = "Basi"
+        skala = 1
+        out_label = "Tidak Layak Konsumsi"
+
+    scale_color_names = {5: "merah muda", 4: "ungu", 3: "biru", 2: "hijau", 1: "kuning"}
 
     return {
         "accepted": True,
@@ -1051,7 +1049,7 @@ def analyze_patches(
             "lab": [round(med_L, 2), round(med_a, 2), round(med_b_star, 2)],
             "h_deg": round(h_deg, 2),
             "chroma": round(med_C, 2),
-            "name": color_name(h_deg, med_C),
+            "name": scale_color_names.get(skala, color_name(h_deg, med_C)),
         },
         "quality": {"L": round(med_L, 2), "glare": 0.0, "wb_ok": False},
         "paper_box": {"x": round(x0 / W, 4), "y": round(y0 / H, 4), "w": round((x1 - x0) / W, 4), "h": round((y1 - y0) / H, 4)},
