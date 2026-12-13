@@ -25,7 +25,7 @@
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#000;
-  --page:linear-gradient(180deg,#000 0%,#000 35%,#22070d 70%,#4a101c 100%);
+  --page:linear-gradient(180deg,#000 0%,#000 25%,#22070d 68%,#4a101c 100%);
   --card:#14060a;--card-soft:#14060a;
   --ink:#c79ba2;--a:#7d1f30;--b:#4a101c;--on:#dcb5bb;--hi:#c4677a;
   --dim:sepia(1) hue-rotate(-50deg) saturate(2) brightness(.55);
@@ -33,7 +33,7 @@
 }}
 :root[data-theme=dark]{
   --bg:#000;
-  --page:linear-gradient(180deg,#000 0%,#000 35%,#22070d 70%,#4a101c 100%);
+  --page:linear-gradient(180deg,#000 0%,#000 25%,#22070d 68%,#4a101c 100%);
   --card:#14060a;--card-soft:#14060a;
   --ink:#c79ba2;--a:#7d1f30;--b:#4a101c;--on:#dcb5bb;--hi:#c4677a;
   --dim:sepia(1) hue-rotate(-50deg) saturate(2) brightness(.55);
@@ -102,7 +102,7 @@ body.home:not(.scrolled) .bar{
 
 .bar nav{
   position:static;flex:1;min-width:0;
-  display:flex;flex-direction:row;align-items:center;justify-content:space-between;
+  display:flex;flex-direction:row;align-items:center;justify-content:center;
   gap:0;padding:0;border:0;background:none;
 }
 .bar nav button{
@@ -153,6 +153,22 @@ body.home:not(.scrolled) .bar{
   background:var(--card);border:2px solid var(--b);border-bottom:5px solid var(--a);
 }
 .row>.poster:first-child{grid-column:1/-1}
+.catalog-loop{min-height:220px}
+.catalog-photo{
+  position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;
+  height:clamp(220px,44vw,420px);margin:0;background:var(--card);border:2px solid var(--b);
+}
+.catalog-photo img{width:100%;height:100%;object-fit:contain;image-rendering:auto}
+.catalog-photo::after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,143,64,.04) 35%,rgba(242,112,34,.22) 100%);
+}
+.catalog-photo figcaption{
+  position:absolute;z-index:2;right:12px;bottom:12px;padding:6px 12px;
+  border:1px solid color-mix(in srgb,var(--on) 28%,transparent);border-radius:999px;
+  background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(10px);
+  color:var(--ink);font-size:12px;font-weight:600;
+}
 .poster i{font-size:52px;font-style:normal}
 .poster .cap{font-size:15px;font-weight:300}
 .poster.has-img{padding:0;justify-content:flex-end}
@@ -296,6 +312,7 @@ dd{text-align:right;font-weight:500}
 .item .it{display:block;font-family:'Chakra Petch',system-ui,sans-serif;font-size:14px;line-height:21px;font-weight:500}
 .item small{display:block;font-size:12.5px;line-height:19px;opacity:.7}
 .hist-thumb{display:block;width:42px;height:42px;object-fit:cover;border:2px solid var(--b)}
+.item .hist-thumb{flex:none;border-radius:6px}
 .hist-detail{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
 .hist-detail-photo{
   display:grid;place-items:center;flex:none;width:140px;height:140px;overflow:hidden;
@@ -404,6 +421,15 @@ body.home #home>.hero::after{
 /* Panel data dibatasi tinggi; isi detail yang panjang menggulir di dalam panel, bukan di halaman */
 .scanning #scan .prev{flex:none;overflow:hidden;max-height:44vh;max-height:44dvh}
 
+/* Landscape ponsel: biarkan halaman scan menggulir supaya kamera dan hasil tidak bertumpuk. */
+@media(max-width:799px) and (orientation:landscape){
+  .scanning main{position:relative;inset:auto;display:block;overflow:visible;min-height:calc(100dvh - var(--bar-h));padding:10px 14px 24px}
+  .scanning #scan{min-height:calc(100dvh - var(--bar-h) - 34px);overflow:visible}
+  .scanning #scan .view{flex:none;height:54dvh;min-height:220px}
+  .scanning #scan .prev{flex:none;max-height:none;min-height:150px}
+  .bar nav{justify-content:center;align-items:center;gap:clamp(2px,1.5vw,12px)}
+}
+
 /* --------------------------------------------------------------------------
    Desktop (>= 800px)
    -------------------------------------------------------------------------- */
@@ -416,11 +442,11 @@ body.home #home>.hero::after{
   .bar h1 small{display:block;font-size:11px;line-height:16px;font-weight:300;color:var(--ink);opacity:.7}
   .bar h1 svg{width:36px;height:36px;padding:4px}
   .bar #theme{display:block}
-  .bar nav{flex:1;justify-content:flex-start;gap:8px}
+  .bar nav{flex:1;justify-content:center;gap:8px}
   .bar nav svg{display:none}
   .bar nav button,.bar nav button.on{flex:none;height:28px;padding:0 10px;font-size:14px;line-height:21px;color:var(--ink)}
   .bar nav button.on{background:var(--a);color:var(--on)}
-  .bar nav button[data-p=scan]{margin-left:auto;height:34px;padding:0 20px;border-radius:8px;background:var(--a);color:var(--on)}
+  .bar nav button[data-p=scan]{height:34px;padding:0 20px;border-radius:8px;background:var(--a);color:var(--on)}
 
   .hero{height:380px}
   .slide i{top:110px;font-size:200px}

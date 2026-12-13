@@ -25,6 +25,7 @@ export default function HistPage({ hidden = false, items, onClear, notify }) {
             const sisaText = item.sisaWaktu || "—";
             return (
               <div key={item.id} className="item cut">
+                {item.thumb ? <img className="hist-thumb" src={item.thumb} alt="" loading="lazy" /> : null}
                 <b aria-hidden="true">{emojiOf(item.skala)}</b>
                 <span>
                   <span className="it">{nameText}</span>

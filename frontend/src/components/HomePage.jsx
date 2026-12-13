@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { SCALE_GUIDE } from "../constants/scale";
 
 const SLIDE_INTERVAL = 4000;
+const CATALOG_INTERVAL = 3000;
+const CATALOG_PHOTOS = Array.from({ length: 7 }, (_, i) => i + 1);
 
 const GUIDE_STEPS = [
   {
@@ -42,12 +44,20 @@ const READING_FACTORS = [
 
 export default function HomePage({ hidden = false }) {
   const [index, setIndex] = useState(0);
+  const [catalogIndex, setCatalogIndex] = useState(0);
+  const dark = document.documentElement.dataset.theme === "dark";
 
   useEffect(() => {
     if (hidden) return;
     const timer = setInterval(() => {
       setIndex((i) => (i + 1) % SCALE_GUIDE.length);
     }, SLIDE_INTERVAL);
+    return () => clearInterval(timer);
+  }, [hidden]);
+
+  useEffect(() => {
+    if (hidden) return;
+    const timer = setInterval(() => setCatalogIndex((i) => (i + 1) % 8), CATALOG_INTERVAL);
     return () => clearInterval(timer);
   }, [hidden]);
 
@@ -80,6 +90,17 @@ export default function HomePage({ hidden = false }) {
       </div>
 
       <h2>Spektrum skala kesegaran</h2>
+      <div className="catalog-loop" aria-live="polite">
+        {catalogIndex < 7 ? (
+          <figure className="catalog-photo cut" key={`${dark ? "dark" : "light"}-${catalogIndex}`}>
+            <img
+              src={`/catalog/${dark ? "dark" : "light"}/${dark ? "dark" : "light"}-catalog-${String(catalogIndex + 1).padStart(2, "0")}.jpg`}
+              alt={`Foto katalog produk ${catalogIndex + 1}`}
+              loading="eager"
+            />
+            <figcaption>Inspirasi katalog · {catalogIndex + 1}/7</figcaption>
+          </figure>
+        ) : (
       <div className="row" id="row">
         {SCALE_GUIDE.map((s) => (
           <div key={s.skala} className="poster cut">
@@ -89,6 +110,8 @@ export default function HomePage({ hidden = false }) {
             </span>
           </div>
         ))}
+      </div>
+        )}
       </div>
 
       <h2>Cara memakai kertas indikator</h2>
