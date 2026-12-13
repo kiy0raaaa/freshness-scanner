@@ -1,48 +1,36 @@
 """
 predict.py
-Tahap 3: Prediksi kesegaran dari foto baru melalui terminal.
+Prediksi kesegaran dari satu foto kertas indikator antosianin melalui terminal.
 
 Contoh eksekusi:
-    python predict.py foto_baru.jpg model_kesegaran.pkl
+    python predict.py foto_baru.jpg
+    python predict.py foto_baru.jpg calibration.json
 """
 
 import json
+import os
 import sys
-import joblib
 
-from preprocessing import extract_pipeline_artifacts
+import cv2
 
-# Keterangan tiap skala kesegaran
-SCALE_INFO = {
-    1: ("Tidak Layak Konsumsi (Inedible)", "Jangan dikonsumsi. Makanan sudah busuk, segera buang."),
-    2: ("Basi", "Sebaiknya tidak dikonsumsi. Tanda pembusukan sudah jelas."),
-    3: ("Kualitas Menurun", "Segera olah dan masak dengan matang, atau jangan disimpan lebih lama."),
-    4: ("Cukup Segar", "Masih aman dikonsumsi, sebaiknya dimakan dalam waktu dekat."),
-    5: ("Segar", "Kondisi sangat baik. Aman dikonsumsi dan bisa disimpan sesuai anjuran."),
-}
+from indicator_gate import get_gate
+
+DEFAULT_CAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "calibration.json")
 
 
-def predict_freshness(image_path: str, model_path: str) -> dict:
-    """
-    Memprediksi skala kesegaran dari satu foto indikator menggunakan pipeline tunggal.
-    """
-    model = joblib.load(model_path)
-    artifacts = extract_pipeline_artifacts(image_path, roi_ratio=0.5, auto_detect=False)
-    features = artifacts["features"]
-    skala = int(model.predict(features.reshape(1, -1))[0])
-    status, rekomendasi = SCALE_INFO[skala]
-    return {
-        "skala": skala,
-        "status": status,
-        "rekomendasi": rekomendasi,
-        "hue_mean": round(float(features[0]), 2),
-        "detected_color": artifacts["detected_color"],
-    }
+def predict_freshness(image_path: str, calibration_path: str = DEFAULT_CAL) -> dict:
+    """Memprediksi skala kesegaran dari satu foto indikator menggunakan IndicatorGate."""
+    img = cv2.imread(image_path)
+    if img is None:
+        raise ValueError(f"Gambar tidak dapat dibaca: {image_path}")
+    gate = get_gate(calibration_path)
+    return gate.analyze(img)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
-        print("Pemakaian: python predict.py <path_foto> <path_model.pkl>")
+    if len(sys.argv) < 2:
+        print("Pemakaian: python predict.py <path_foto> [path_calibration.json]")
         sys.exit(1)
-    hasil = predict_freshness(sys.argv[1], sys.argv[2])
+    cal_path = sys.argv[2] if len(sys.argv) >= 3 else DEFAULT_CAL
+    hasil = predict_freshness(sys.argv[1], cal_path)
     print(json.dumps(hasil, indent=2, ensure_ascii=False))

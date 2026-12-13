@@ -49,6 +49,17 @@ SKIN_CB = (77, 127)
 
 FACE_IOU_MAX = 0.10         # veto wajah bila IoU kotak wajah vs kotak kertas > 0,1
 
+# Geometri kanonik holder ArUco (5 px/mm untuk kartu 70x70 mm, sinkron tools/make_marker_sheet.py)
+MARKER_WARP_SIZE = 350
+MARKER_DST_CENTERS = np.array(
+    [[50.0, 50.0], [300.0, 50.0], [300.0, 300.0], [50.0, 300.0]],
+    dtype=np.float32,
+)
+MARKER_WIN_SLICE = (115, 235)   # jendela kertas 24x24 mm (120x120 px)
+MARKER_RING_SLICE = (95, 255)   # cincin putih 4 mm di sekeliling jendela
+MARKER_RING_INNER = (113, 237)  # margin 2 px di luar tepi jendela
+MARKER_CORE_SLICE = (139, 211)  # ROI inti 60 % (72x72 px)
+
 _CASCADE_PATH = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
 
 
@@ -199,6 +210,15 @@ class IndicatorGate:
         self.ext_bounds = [2.0 * self.uladder[0] - self.bounds[0]] + list(self.bounds) + \
                           [2.0 * self.uladder[-1] - self.bounds[-1]]
         self._cascade = self._load_cascade()
+        self._aruco_detector = self._load_aruco_detector()
+
+    @staticmethod
+    def _load_aruco_detector():
+        try:
+            aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+            return cv2.aruco.ArucoDetector(aruco_dict)
+        except Exception:  # pragma: no cover
+            return None
 
     @staticmethod
     def _load_cascade():
@@ -250,16 +270,121 @@ class IndicatorGate:
             "calibration": {"version": self.cal.get("version"), "source": self.cal.get("source")},
         }
 
-    # -- analisis utama (§5.2 Tahap B) ---------------------------------------
-    def analyze(self, frame_bgr: np.ndarray) -> dict:
+    # -- analisis utama (§5.2 Tahap B & §5.5 REQUIRE_MARKER) -----------------
+    def analyze(self, frame_bgr: np.ndarray, require_marker: Optional[bool] = None) -> dict:
         t0 = time.perf_counter()
-        th = self.th
-
         if frame_bgr is None or frame_bgr.ndim != 3:
             return self._reject("no_paper")
         H0, W0 = frame_bgr.shape[:2]
         if H0 < MIN_SIDE_PX or W0 < MIN_SIDE_PX:
             return self._reject("no_paper")
+
+        use_marker = (
+            os.getenv("REQUIRE_MARKER", "false").strip().lower() in ("1", "true", "yes")
+            if require_marker is None
+            else bool(require_marker)
+        )
+        if use_marker:
+            return self._analyze_with_marker(frame_bgr, t0)
+        return self._analyze_color_gate(frame_bgr, t0)
+
+    def _analyze_with_marker(self, frame_bgr: np.ndarray, t0: float) -> dict:
+        """Fase 6 (§5.5): deteksi 4 penanda ArUco ID 0-3, warpPerspective, WB cincin putih."""
+        th = self.th
+        H0, W0 = frame_bgr.shape[:2]
+        gray_full = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+        lab_small = bgr_to_lab(
+            cv2.resize(frame_bgr, (min(W0, 320), min(H0, 320)), interpolation=cv2.INTER_AREA)
+        )
+        frame_L = float(np.median(lab_small[..., 0]))
+        glare_global = float(
+            ((lab_small[..., 0] > th["glare_L"]) & (np.hypot(lab_small[..., 1], lab_small[..., 2]) < th["glare_C"])).mean()
+        )
+
+        if self._aruco_detector is None:
+            return self._reject("no_paper", L=frame_L, glare=glare_global)
+
+        corners, ids, _ = self._aruco_detector.detectMarkers(gray_full)
+        if ids is None:
+            return self._reject("no_paper", L=frame_L, glare=glare_global)
+
+        centers = {}
+        for c, mid in zip(corners, ids.flatten()):
+            if int(mid) in (0, 1, 2, 3):
+                centers[int(mid)] = c[0].mean(axis=0)
+        if len(centers) < 4:
+            return self._reject("no_paper", L=frame_L, glare=glare_global)
+
+        src_pts = np.array([centers[0], centers[1], centers[2], centers[3]], dtype=np.float32)
+        M = cv2.getPerspectiveTransform(src_pts, MARKER_DST_CENTERS)
+        warped = cv2.warpPerspective(
+            frame_bgr, M, (MARKER_WARP_SIZE, MARKER_WARP_SIZE), flags=cv2.INTER_LINEAR
+        )
+
+        # Hitung bounding box jendela kertas di frame asli untuk veto wajah & thumbnail
+        w0, w1 = MARKER_WIN_SLICE
+        win_corners = np.array([[[w0, w0], [w1, w0], [w1, w1], [w0, w1]]], dtype=np.float32)
+        orig_pts = cv2.perspectiveTransform(win_corners, np.linalg.inv(M))[0]
+        ox0 = max(0.0, float(orig_pts[:, 0].min()))
+        oy0 = max(0.0, float(orig_pts[:, 1].min()))
+        ox1 = min(float(W0), float(orig_pts[:, 0].max()))
+        oy1 = min(float(H0), float(orig_pts[:, 1].max()))
+        bw_orig = max(1.0, ox1 - ox0)
+        bh_orig = max(1.0, oy1 - oy0)
+        box_norm = {
+            "x": round(ox0 / W0, 4),
+            "y": round(oy0 / H0, 4),
+            "w": round(bw_orig / W0, 4),
+            "h": round(bh_orig / H0, 4),
+        }
+
+        win_patch = warped[w0:w1, w0:w1]
+        win_lab = bgr_to_lab(win_patch)
+        win_C = np.hypot(win_lab[..., 1], win_lab[..., 2])
+        glare = float(((win_lab[..., 0] > th["glare_L"]) & (win_C < th["glare_C"])).mean())
+        if glare > th["glare_max"]:
+            return self._reject("glare", L=float(np.median(win_lab[..., 0])), glare=glare, paper_box=box_norm)
+
+        # White balance dari cincin putih 4 mm di sekeliling jendela
+        r0, r1 = MARKER_RING_SLICE
+        i0, i1 = MARKER_RING_INNER
+        rmask = np.zeros((MARKER_WARP_SIZE, MARKER_WARP_SIZE), dtype=bool)
+        rmask[r0:r1, r0:r1] = True
+        rmask[i0:i1, i0:i1] = False
+        wb_ok, gains = self._compute_wb_gains(warped[rmask])
+
+        c0, c1 = MARKER_CORE_SLICE
+        roi = warped[c0:c1, c0:c1].astype(np.float64)
+        blur_var = float(cv2.Laplacian(cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
+        return self._score_roi(
+            roi=roi,
+            wb_ok=wb_ok,
+            gains=gains,
+            glare=glare,
+            blur_var=blur_var,
+            box_norm=box_norm,
+            face_img=frame_bgr,
+            face_paper_box=(ox0, oy0, bw_orig, bh_orig),
+            t0=t0,
+            marker_used=True,
+        )
+
+    def _compute_wb_gains(self, ring_pixels: np.ndarray) -> Tuple[bool, np.ndarray]:
+        wb_ok = False
+        gains = np.ones(3, dtype=np.float64)
+        if ring_pixels.shape[0] >= MIN_RING_PIXELS:
+            ring_mean = ring_pixels.astype(np.float64).mean(axis=0)  # B, G, R
+            ring_lab = bgr_to_lab(ring_mean.reshape(1, 1, 3))[0, 0]
+            if math.hypot(float(ring_lab[1]), float(ring_lab[2])) < self.th["wb_neutral_c"]:
+                target = float(ring_mean.mean())
+                if np.all(ring_mean > 1.0):
+                    gains = target / ring_mean
+                    wb_ok = True
+        return wb_ok, gains
+
+    def _analyze_color_gate(self, frame_bgr: np.ndarray, t0: float) -> dict:
+        th = self.th
+        H0, W0 = frame_bgr.shape[:2]
 
         # Perkecil proporsional agar segmentasi cepat (koordinat tetap ternormalisasi)
         scale = 1.0
@@ -277,18 +402,15 @@ class IndicatorGate:
         Lc, ac, bc = lab[..., 0], lab[..., 1], lab[..., 2]
         Cc = np.hypot(ac, bc)
 
-        # 1. Kualitas (global) -------------------------------------------------
+        # 1. Kualitas global (glare & frame gelap menyeluruh) -------------------
         frame_L = float(np.median(Lc))
+        p90_L = float(np.percentile(Lc, 90))
         glare = float(((Lc > th["glare_L"]) & (Cc < th["glare_C"])).mean())
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        blur_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
-        if frame_L < th["L_min"]:
+        if p90_L < th["L_min"]:
             return self._reject("too_dark", L=frame_L, glare=glare)
         if glare > th["glare_max"]:
             return self._reject("glare", L=frame_L, glare=glare)
-        if blur_var < th["blur_var_min"]:
-            return self._reject("blurry", L=frame_L, glare=glare)
 
         # 2. Segmentasi kertas -------------------------------------------------
         mask = (Cc >= th["c_min"]).astype(np.uint8) * 255
@@ -296,7 +418,8 @@ class IndicatorGate:
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if not contours:
-            return self._reject("no_paper", L=frame_L, glare=glare)
+            reason = "too_dark" if frame_L < th["L_min"] else "no_paper"
+            return self._reject(reason, L=frame_L, glare=glare)
 
         cnt = max(contours, key=cv2.contourArea)
         area = float(cv2.contourArea(cnt))
@@ -306,7 +429,8 @@ class IndicatorGate:
         rect = area / float(bw * bh) if bw and bh else 0.0
         if (bw < MIN_SIDE_PX or bh < MIN_SIDE_PX or area_ratio < AREA_MIN
                 or area_ratio > AREA_MAX or rect < th["rect_min"]):
-            return self._reject("no_paper", L=frame_L, glare=glare)
+            reason = "too_dark" if frame_L < th["L_min"] else "no_paper"
+            return self._reject(reason, L=frame_L, glare=glare)
 
         # 3. White balance cincin di luar kertas -------------------------------
         ring = max(2, int(round(RING_WIDTH_RATIO * bw)))
@@ -315,24 +439,44 @@ class IndicatorGate:
         rmask = np.zeros((H, W), dtype=bool)
         rmask[y0:y1, x0:x1] = True
         rmask[by:by + bh, bx:bx + bw] = False
-        ring_pixels = img[rmask]
-        wb_ok = False
-        gains = np.ones(3, dtype=np.float64)
-        if ring_pixels.shape[0] >= MIN_RING_PIXELS:
-            ring_mean = ring_pixels.astype(np.float64).mean(axis=0)  # B, G, R
-            ring_lab = bgr_to_lab(ring_mean.reshape(1, 1, 3))[0, 0]
-            if math.hypot(float(ring_lab[1]), float(ring_lab[2])) < th["wb_neutral_c"]:
-                target = float(ring_mean.mean())
-                if np.all(ring_mean > 1.0):
-                    gains = target / ring_mean
-                    wb_ok = True
+        wb_ok, gains = self._compute_wb_gains(img[rmask])
 
-        # 4. ROI inti 60 % + keseragaman ---------------------------------------
+        # 4. ROI inti 60 % + kualitas ROI (L*, blur, keseragaman) --------------
         cw = max(2, int(round(ROI_CORE_RATIO * bw)))
         ch = max(2, int(round(ROI_CORE_RATIO * bh)))
         rx = bx + (bw - cw) // 2
         ry = by + (bh - ch) // 2
         roi = img[ry:ry + ch, rx:rx + cw].astype(np.float64)
+        box_norm = {"x": round(bx / W, 4), "y": round(by / H, 4),
+                    "w": round(bw / W, 4), "h": round(bh / H, 4)}
+        blur_var = float(cv2.Laplacian(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
+        return self._score_roi(
+            roi=roi,
+            wb_ok=wb_ok,
+            gains=gains,
+            glare=glare,
+            blur_var=blur_var,
+            box_norm=box_norm,
+            face_img=img,
+            face_paper_box=(bx, by, bw, bh),
+            t0=t0,
+            marker_used=False,
+        )
+
+    def _score_roi(
+        self,
+        roi: np.ndarray,
+        wb_ok: bool,
+        gains: np.ndarray,
+        glare: float,
+        blur_var: float,
+        box_norm: dict,
+        face_img: np.ndarray,
+        face_paper_box: Tuple[float, float, float, float],
+        t0: float,
+        marker_used: bool,
+    ) -> dict:
+        th = self.th
         if wb_ok:
             roi = np.clip(roi * gains.reshape(1, 1, 3), 0, 255)
         roi_u8 = roi.astype(np.uint8)
@@ -342,11 +486,11 @@ class IndicatorGate:
         med_a = float(np.median(roi_lab[..., 1]))
         med_b = float(np.median(roi_lab[..., 2]))
         std_ab = max(float(np.std(roi_lab[..., 1])), float(np.std(roi_lab[..., 2])))
-        box_norm = {"x": round(bx / W, 4), "y": round(by / H, 4),
-                    "w": round(bw / W, 4), "h": round(bh / H, 4)}
 
         if med_L < th["L_min"]:
             return self._reject("too_dark", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
+        if blur_var < th["blur_var_min"]:
+            return self._reject("blurry", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
         if std_ab > th["max_std_ab"]:
             return self._reject("not_uniform", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
 
@@ -356,7 +500,7 @@ class IndicatorGate:
         skin = ((cr >= SKIN_CR[0]) & (cr <= SKIN_CR[1]) & (cb >= SKIN_CB[0]) & (cb <= SKIN_CB[1]))
         if float(skin.mean()) > th["skin_max"]:
             return self._reject("skin", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
-        if self._face_overlaps(img, (bx, by, bw, bh)):
+        if self._face_overlaps(face_img, face_paper_box):
             return self._reject("face", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
 
         # 6. Di dalam tangga? --------------------------------------------------
@@ -395,6 +539,7 @@ class IndicatorGate:
             },
             "quality": {"L": round(med_L, 2), "glare": round(glare, 4), "wb_ok": wb_ok},
             "paper_box": box_norm,
+            "marker_used": marker_used,
             "calibration": {"version": self.cal.get("version"), "source": self.cal.get("source")},
             "processing_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
@@ -414,12 +559,25 @@ class IndicatorGate:
         return False
 
 
+def clear_cache() -> None:
+    """Bersihkan cache gerbang kalibrasi."""
+    _CACHE.update({"path": None, "mtime": None, "gate": None})
+
+
 def get_gate(path: str) -> IndicatorGate:
     """Memuat (dan meng-cache per mtime) gerbang dari calibration.json."""
-    mtime = os.path.getmtime(path)
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        clear_cache()
+        raise
     if _CACHE["gate"] is not None and _CACHE["path"] == path and _CACHE["mtime"] == mtime:
         return _CACHE["gate"]
-    cal = load_calibration(path)
-    gate = IndicatorGate(cal)
+    try:
+        cal = load_calibration(path)
+        gate = IndicatorGate(cal)
+    except Exception:
+        clear_cache()
+        raise
     _CACHE.update({"path": path, "mtime": mtime, "gate": gate})
     return gate

@@ -1,155 +1,108 @@
-# FreshScan — Sistem Deteksi Spektrum Kesegaran Makanan
+# janganBasi! — Pemindai Kertas Indikator Antosianin
 
-Aplikasi web penuh (React + FastAPI + OpenCV + scikit-learn) untuk mendeteksi tingkat kesegaran makanan menggunakan **kertas indikator kimia antosianin**. Foto wadah makanan beserta kertas indikator di dalamnya dianalisis dalam ruang warna HSV untuk memprediksi Skala Kesegaran **1 (Tidak Layak Konsumsi)** sampai **5 (Segar)**.
+Aplikasi web (**React + FastAPI + OpenCV**) untuk membaca tingkat kesegaran pangan (skala **1–5**) dari **kertas indikator kimia antosianin** di ruang warna **CIELAB (D65)** menggunakan sudut hue monoton (`h°` terbuka / *unwrapped*) dan gerbang deteksi bertingkat agar wajah, kulit, meja, kardus, serta latar lain tidak memicu pemindaian.
 
----
-
-## Fitur Utama
-
-1. **Pindai Sekali Klik (Ala Scanner Kasir)**
-   - Kamera belakang langsung terbuka dengan **kotak pemindai** di tengah.
-   - Satu klik pada tombol **Pindai Sekarang** (atau ketuk layar kamera / tekan `Spasi`) langsung mengirim crop kotak, menampilkan hasil, menggantikan hasil sebelumnya, dan otomatis tersimpan ke Riwayat.
-   - Mode **Pindai Otomatis** opsional (di Pengaturan): memindai otomatis ketika kertas indikator stabil ~1 detik dengan jeda 2,5 detik.
-   - Pengukur warna terdeteksi sebenarnya (`detected_color`) bersampingan dengan warna referensi kelas hasil pelatihan dataset (`reference_color`), plus peringatan otomatis bila kertas tidak terdeteksi di dalam kotak.
-2. **Carousel Contoh Skala Kesegaran**
-   - Memutar otomatis tiap 4 detik, berhenti saat di-hover/fokus/tab disembunyikan, dan menghormati pengaturan `prefers-reduced-motion`.
-3. **Pelatihan Ulang Model Langsung dari Web (Tab Dataset)**
-   - Unggah banyak foto per skala (drag-and-drop), deteksi kotak otomatis + koreksi kotak manual, impor folder `dataset/1..5/`.
-   - Bandingkan Random Forest vs k-NN berdasarkan **macro-F1 cross-validation**, simpan versi model (`models/model_<timestamp>/`) + profil warna kelas (`class_profiles.json`), dan **hot reload** atomik tanpa restart server (plus rollback ke versi sebelumnya / `baseline`).
-4. **Riwayat & Pengaturan Lengkap**
-   - Detail riwayat (warna terukur, keyakinan, edit nama sampel inline, koreksi label ke Dataset), ekspor CSV.
-   - Tema Terang / Gelap / Ikuti Sistem (desain datar tanpa gradien), getar saat basi, suara bip, ukuran viewfinder, dan uji koneksi server.
+> **Penting:** Sistem ini hanya membaca **indikasi warna kertas antosianin** yang terkalibrasi dari CSV, **bukan** pengenalan jenis produk pangan dan **bukan pengganti uji laboratorium**. Cek bau, tekstur, dan kondisi pangan sebelum dikonsumsi (*"janganBasi! Cek dulu sebelum dimakan"*).
 
 ---
 
-## Arsitektur & Struktur Folder
+## Dasar Riset & Prinsip Warna
+
+1. **Mekanisme kimia:** Antosianin bergeser warna terhadap pH karena amina volatil basa (TVB-N, TMA, NH₃) dari pembusukan daging/seafood: merah pada pH 1–3 (kation flavilium) → ungu/violet pH 4–6 → kebiruan pH 6–8 → hijau pada pH ≥ 9 (Kossyvaki et al. 2022, *Polymers*, https://boa.unimib.it/retrieve/a8794656-9262-4e82-ba61-76e3aff7b6e4/Kossyvaki-2022-Polymers-VoR.pdf).
+2. **Ketergantungan pigmen & matriks:** Arah dan rentang pergeseran warna berbeda antar sumber antosianin dan bahan pangan (mis. bunga telang pada udang: hue CIELAB 257° → 197°, https://doi.org/10.3390/foods15213959; kubis ungu, plum pada kertas selulosa, mawar). Karena itu tangga warna dikalibrasi per jenis kertas melalui `tools/calibrate.py` + CSV, bukan tangga universal tunggal.
+3. **Pengukuran dari kamera ponsel:** Memakai ruang **CIELAB D65** (bukan RGB mentah atau HSV 0–179 linear yang membelah warna merah di 0/179) dan koreksi **white balance von Kries** dari cincin netral di sekitar kertas untuk meredam variasi antar-perangkat dan pencahayaan (US 9,787,815; US 9,445,749; PMC5539506; https://link.springer.com/article/10.1007/s00216-025-06021-9).
+4. **Pemisahan kulit/wajah:** Kulit manusia (Monk 1–10) memiliki chroma rendah (`C*` 4–28) dibanding palet indikator (`C*` 35–102), digabungkan dengan veto kulit YCrCb (`Cr 133–173, Cb 77–127`) dan detektor wajah Haar (`haarcascade_frontalface_default.xml`).
+
+---
+
+## Arsitektur Sistem
 
 ```
 freshness-scanner/
 ├── backend/
-│   ├── main.py                    # REST API FastAPI (scan, dataset, training, hot reload)
-│   ├── model_manager.py           # Pengelola snapshot model atomik & class_profiles
-│   ├── dataset_manager.py         # Pengelola folder dataset/1..5/, meta.json & thumbnail <=640px
-│   ├── preprocessing.py           # Pipeline tunggal crop -> ROI -> HSV -> fitur & warna
-│   ├── train_model.py             # Training RF vs k-NN (CV macro-F1 + augmentasi aman Hue)
-│   ├── predict.py                 # CLI prediksi 1 foto lewat terminal
-│   ├── make_synthetic_dataset.py  # Generator dataset sintetis (hanya untuk tes alur)
-│   ├── model_kesegaran.pkl        # Model bawaan (baseline)
-│   ├── requirements.txt
-│   ├── requirements-dev.txt       # pytest + httpx
-│   ├── tests/                     # Pengujian otomatis backend
-│   ├── dataset/                   # Foto per skala 1..5/ & meta.json (tidak di-commit)
-│   └── models/                    # Versi model terlatih & active.json (tidak di-commit)
-└── frontend/
-    ├── index.html                 # Skrip anti-FOUC tema & reduce-motion
-    ├── vite.config.js             # Vite + React + Tailwind CSS v4
-    ├── .env.example
-    └── src/
-        ├── App.jsx
-        ├── api/scanApi.js         # Client REST API
-        ├── constants/scale.js
-        ├── hooks/                 # useSettings, useHistory, useServerStatus
-        ├── utils/                 # imageQuality (kompresi sRGB <=1600px), feedback, exportCsv
-        └── components/            # CameraCapture, ScannerCard, ResultCard, CarouselSection,
-                                   # DatasetPage, HistoryPage, SettingsPage, GuidePage,
-                                   # CropSelector, Navbar, Toast, Icon
+│   ├── main.py                # FastAPI: /health, /api/calibration, /api/scan
+│   ├── indicator_gate.py      # Gerbang Tahap B (CIELAB, segmentasi, WB, veto kulit/wajah, ArUco)
+│   ├── calibration.json       # Tabel tangga warna, batas kelas, & ambang gerbang (dari CSV)
+│   ├── predict.py             # CLI prediksi 1 foto via IndicatorGate
+│   ├── requirements.txt       # Dependensi ter-pin (==)
+│   ├── requirements-dev.txt
+│   └── tests/                 # pytest: gerbang CIELAB, API, ArUco, parity JS<->Python, fixtures/
+├── frontend/
+│   ├── index.html
+│   └── src/
+│       ├── App.jsx            # 5 tab: Beranda, Scan, Riwayat, Tutorial, Settings
+│       ├── api/scanApi.js     # Klien /health, /api/calibration, /api/scan
+│       ├── constants/scale.js # Pemetaan emoji & keamanan (§2.6)
+│       ├── utils/imageQuality.js # CIELAB D65 (parity Python), Tahap F, median 5 frame, thumb 192 px
+│       └── components/        # Bar, HomePage, ScanPage, CameraCapture, ResultCard, HistPage, TutorialPage, SettingsPage, Toast
+├── tools/
+│   ├── calibrate.py           # Kalibrasi CSV -> backend/calibration.json (+ LOO & isotonic TVB-N)
+│   └── make_marker_sheet.py   # Generator lembar penanda cetak ArUco A4 (PNG + PDF 100%)
+└── assets/                    # marker_sheet_a4.png & marker_sheet_a4.pdf
 ```
 
 ---
 
-## Cara Menjalankan
+## Kalibrasi CSV → `backend/calibration.json`
 
-Prasyarat: **Python 3.11 atau 3.12** dan **Node.js 18+**.
-> **Penting:** jalankan backend dengan `uvicorn main:app` (satu titik dua) dan buka frontend lewat `npm run dev` (bukan Live Server VS Code).
-
-### 1A. Backend — Windows PowerShell
+Untuk memperbarui kalibrasi dari CSV kertas indikator milik sendiri:
 
 ```powershell
-cd backend
-py -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+backend\.venv\Scripts\python.exe tools\calibrate.py --csv path\ke\kalibrasi.csv --out backend\calibration.json
 ```
 
-Jika PowerShell menolak aktivasi virtualenv karena policy skrip:
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
-```
-
-### 1B. Backend — Linux / macOS / WSL
-
-```bash
-cd backend
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
-
-> **Catatan WSL:** Jika frontend dibuka di browser Windows sementara backend berjalan di WSL, umumnya `http://localhost:8000` dapat diakses langsung. Jika tidak tersambung, cek IP WSL (`hostname -I`) lalu isi di tab **Pengaturan → URL Server API** dan tambahkan origin ke `CORS_ORIGINS`.
-
-Cek backend: buka `http://localhost:8000/health` (harus `"model_loaded": true`) atau dokumentasi interaktif di `http://localhost:8000/docs`.
+Skrip ini membuang pencilan (`> 3 × MAD`), menghitung median `L* a* b* C* h°`, mengoptimalkan batas kelas di ruang `u`, melaporkan akurasi *leave-one-out*, matriks konfusi, jarak `ΔE*ab` antar kelas bersebelahan, regresi isotonik `u → TVB-N` (bila ada), serta tabel `sisa_waktu_jam` bila CSV memuat kolom waktu dan suhu simpan. Jika chroma CSV di bawah ambang atau ada kelas yang hilang, bagian terkait otomatis ditandai `source: "default-literature"`.
 
 ---
 
-### 2. Frontend (Terminal Kedua)
+## Mode Penanda Cetak ArUco (`REQUIRE_MARKER`, Opsional)
 
-```bash
+Gerbang warna murni memiliki keterbatasan fisik: objek persegi berwarna jenuh yang kebetulan berada pada tangga warna (mis. sampul buku biru) tidak dapat dibedakan hanya dari warnanya. Untuk demo atau pengujian terkontrol, aktifkan penanda cetak **ArUco `DICT_4X4_50`** (ID 0–3) dengan cincin putih 4 mm:
+
+1. Cetak `assets/marker_sheet_a4.pdf` pada skala **100%** (atau buat ulang dengan `python tools/make_marker_sheet.py`).
+2. Potong jendela tengah `24 × 24 mm` dan pasang kertas indikator di belakangnya.
+3. Jalankan backend dengan `REQUIRE_MARKER=true`:
+   ```powershell
+   $env:REQUIRE_MARKER="true"
+   uvicorn main:app --host 0.0.0.0 --port 8000
+   ```
+Saat aktif (`default: false`), backend hanya menerima frame jika 4 penanda ArUco terdeteksi, meluruskan perspektif (`warpPerspective`), dan melakukan white balance dari cincin putih 4 mm.
+
+---
+
+## Cara Menjalankan & Menguji
+
+### Backend
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+### Frontend
+```powershell
 cd frontend
-cp .env.example .env    # Di PowerShell: copy .env.example .env
 npm install
 npm run dev
 ```
 
-Buka `http://localhost:5173`.
-
----
-
-### 3. Mengakses Kamera Langsung dari HP (HTTPS)
-
-Browser HP mewajibkan **HTTPS** agar kamera langsung (`getUserMedia`) diizinkan saat diakses lewat IP jaringan lokal laptop (misalnya `192.168.1.10`). Ada dua cara:
-
-1. **Opsi A — `@vitejs/plugin-basic-ssl` (HTTPS Lokal):**
-   ```bash
-   cd frontend
-   npm install -D @vitejs/plugin-basic-ssl
-   ```
-   Tambahkan `basicSsl()` di `frontend/vite.config.js` dan jalankan `npm run dev -- --host`. Lalu di browser laptop/HP atur `CORS_ORIGINS` backend agar mengizinkan `https://<IP-LAPTOP>:5173`, atau gunakan reverse proxy/tunnel.
-2. **Opsi B — Tunnel HTTPS (disarankan agar sertifikat tepercaya):**
-   Gunakan Cloudflare Tunnel (`cloudflared tunnel --url http://localhost:5173`) atau ngrok untuk mendapatkan URL `https://...` yang otomatis tepercaya oleh Chrome Android dan Safari iOS.
-3. **Fallback Tanpa HTTPS:**
-   Bila halaman tetap dibuka lewat HTTP non-localhost, aplikasi otomatis menyediakan tombol **Ambil Foto & Pindai** (`<input capture="environment">`) yang memakai aplikasi kamera bawaan HP dan langsung menganalisis setelah foto diambil.
-
----
-
-## Ringkasan API Backend
-
-- `GET /health` → `{ status, model_loaded, model_version }`
-- `POST /api/scan` (`file`, opsional `crop_x/y/w/h`, `auto_detect`) → mengembalikan `skala`, `label`, `color_code`, `detected_color {hex, rgb, hsv, name}`, `reference_color`, `action_recommendation`, `confidence`, `probabilities`, `quality`, `paper_found`, `paper_box`, `model_version`, `processing_ms`.
-- `GET /api/dataset/stats`, `GET /api/dataset/images`, `GET /api/dataset/samples`, `GET /api/dataset/thumb/{scale}/{filename}`
-- `POST /api/dataset/upload`, `POST /api/dataset/import-folder`, `PATCH /api/dataset/{scale}/{filename}/crop`, `DELETE /api/dataset/{scale}/{filename}`
-- `POST /api/train`, `GET /api/train/status/{job_id}`
-- `GET /api/models`, `POST /api/models/{version}/activate`
-
----
-
-## Pengujian Otomatis
-
+### Pengujian Otomatis
 ```powershell
-# Backend (dari folder backend, venv aktif)
-pip install -r requirements-dev.txt
-pytest tests/ -v
+# Backend: gerbang CIELAB, API, ArUco, & parity JS <-> Python
+backend\.venv\Scripts\python.exe -m pytest backend\tests -q
 
-# Frontend (dari folder frontend)
+# Frontend: unit & komponen (Vitest) + build produksi
+cd frontend
 npm test
 npm run build
 ```
 
 ---
 
-## Catatan Akademis
+## Batasan yang Masih Ada
 
-- Pengukuran warna menggunakan **Hue sirkular** (skala OpenCV `0–179`), serta rata-rata Saturation & Value dari ROI tengah (`ROI_RATIO` default `0.5`).
-- Augmentasi pelatihan ulang hanya memvariasikan kecerahan, kontras, blur, dan noise — **tidak menggeser Hue** agar label kimia tidak rusak, dan diterapkan setelah pemisahan latih/uji.
-- Skrip `make_synthetic_dataset.py` hanya untuk memverifikasi alur teknis sistem dan **bukan data penelitian**. Hasil estimasi visual bukan pengganti uji laboratorium.
+- **Objek persegi berwarna jenuh (`REQUIRE_MARKER=false`):** Benda persegi dengan warna homogen di rentang tangga (mis. kartu biru/hijau) dapat lolos gerbang warna murni; gunakan `REQUIRE_MARKER=true` untuk penolakan 100%.
+- **Cahaya redup & kilau ekstrem:** Pencahayaan di bawah `L* < 30` ditolak (`too_dark`), dan pantulan lampu berlebih ditolak (`glare`).
+- **Variasi kamera antar-ponsel:** Tanpa penanda/cincin netral yang terlihat, koreksi white balance dinonaktifkan (`wb_ok: false`) dan keyakinan diturunkan.
+- **Berlaku hanya untuk pigmen terkalibrasi:** Tangga warna pada `calibration.json` hanya berlaku untuk pigmen/kertas yang dipakai pada kalibrasi (atau palet literatur bawaan bila ditandai `default-literature`).

@@ -39,7 +39,7 @@ from datetime import datetime, timezone
 # ---------------------------------------------------------------------------
 # Konstanta default (semuanya akan di-overwrite oleh hasil kalibrasi bila data cukup)
 # ---------------------------------------------------------------------------
-DEFAULT_CSV = "backend/dataset/data/dataset_gabungan_ayam_sapi_cumi_ikan_udang_final.csv"
+DEFAULT_CSV = "backend/data/dataset_gabungan_ayam_sapi_cumi_ikan_udang_final.csv"
 DEFAULT_OUT = "backend/calibration.json"
 DEFAULT_SCALE_MAP = "Segar=5,Mulai Menurun=3,Basi=1"
 

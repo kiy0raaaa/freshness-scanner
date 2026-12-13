@@ -1,47 +1,47 @@
 // src/components/CameraCapture.jsx
-// Viewfinder kertas indikator: satu kotak pemindai dengan sudut bidik, tombol rana,
-// dan pemindaian otomatis. Mengikuti struktur prototipe (.view/.c/#obj/#status).
+// Viewfinder kamera belakang otomatis tanpa tombol sentuh (§2.3, §2.4, §5.2 Tahap F).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { evaluateStabilityAndColor, sampleVideoRegion } from "../utils/imageQuality";
-import Icon from "./Icon";
+import {
+  captureVideoFrame,
+  evaluateTahapF,
+  sampleVideoRegion,
+  selectMedianFrame,
+} from "../utils/imageQuality";
 
-const VIEWFINDER_CLASS = {
-  small: "h-28 w-28 sm:h-36 sm:w-36",
-  medium: "h-36 w-36 sm:h-44 sm:w-44",
-  large: "h-44 w-44 sm:h-52 sm:w-52",
-};
+const STATUS_OPENING = "Membuka kamera…";
+const STATUS_READY = "Arahkan produk ke kamera";
+const STATUS_SCANNING = "Memindai…";
+const STATUS_SAVED = "Tersimpan. Siapkan produk berikutnya";
 
 export default function CameraCapture({
   active = true,
-  settings,
+  calibration = null,
   loading = false,
-  flashCue = false,
-  errorMessage = "",
-  onCaptureFrame,
-  onFileSelected,
-  onSettingChange,
+  serverStatus = "checking",
+  lastFeedback = null,
+  onTriggerScan,
 }) {
   const containerRef = useRef(null);
   const viewfinderRef = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
-  const galleryInputRef = useRef(null);
-  const nativeCaptureRef = useRef(null);
 
-  const [facing, setFacing] = useState(settings?.cameraFacing || "environment");
   const [ready, setReady] = useState(false);
   const [camError, setCamError] = useState("");
-  const [torchSupported, setTorchSupported] = useState(false);
-  const [torchOn, setTorchOn] = useState(false);
+  const [statusText, setStatusText] = useState(STATUS_OPENING);
+  const [scanningLine, setScanningLine] = useState(false);
   const [pageVisible, setPageVisible] = useState(() =>
     typeof document !== "undefined" ? !document.hidden : true
   );
-  const [autoStatus, setAutoStatus] = useState("");
 
-  useEffect(() => {
-    if (settings?.cameraFacing) setFacing(settings.cameraFacing);
-  }, [settings?.cameraFacing]);
+  // State re-arm & stabilitas 5 frame (§5.2 Tahap F)
+  const armedRef = useRef(true);
+  const lastSavedIndexRef = useRef(null);
+  const missingSinceRef = useRef(null);
+  const prevCenterRef = useRef(null);
+  const stableFramesRef = useRef([]);
+  const cooldownUntilRef = useRef(0);
 
   useEffect(() => {
     const onVis = () => setPageVisible(!document.hidden);
@@ -49,13 +49,32 @@ export default function CameraCapture({
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
+  // Terima hasil backend (accepted / rejected) untuk mengatur re-arm & pesan status
+  useEffect(() => {
+    if (!lastFeedback) return;
+    if (lastFeedback.accepted) {
+      armedRef.current = false;
+      lastSavedIndexRef.current = lastFeedback.index ?? null;
+      missingSinceRef.current = null;
+      stableFramesRef.current = [];
+      setScanningLine(false);
+      setStatusText(STATUS_SAVED);
+    } else if (lastFeedback.message) {
+      cooldownUntilRef.current = Date.now() + 700;
+      stableFramesRef.current = [];
+      setScanningLine(false);
+      setStatusText(lastFeedback.message);
+    }
+  }, [lastFeedback]);
+
   const stopStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setReady(false);
-    setTorchOn(false);
-    setTorchSupported(false);
+    setScanningLine(false);
+    stableFramesRef.current = [];
+    prevCenterRef.current = null;
   }, []);
 
   const startStream = useCallback(async () => {
@@ -66,18 +85,24 @@ export default function CameraCapture({
       window.isSecureContext;
 
     if (!supported) {
-      setCamError("Kamera langsung butuh HTTPS atau localhost. Gunakan tombol ambil foto di bawah.");
+      setCamError("Kamera langsung butuh HTTPS atau localhost");
+      setStatusText("Kamera tidak tersedia");
       setReady(false);
       return;
     }
 
     setCamError("");
+    setStatusText(STATUS_OPENING);
     setReady(false);
     stopStream();
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facing }, width: { ideal: 1600 }, height: { ideal: 1200 } },
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+        },
         audio: false,
       });
 
@@ -89,31 +114,19 @@ export default function CameraCapture({
       }
       video.srcObject = stream;
       await video.play();
-
-      const track = stream.getVideoTracks()[0];
-      const canTorch = !!track?.getCapabilities?.().torch;
-      setTorchSupported(canTorch);
-
-      if (canTorch && settings?.torchDefault) {
-        try {
-          await track.applyConstraints({ advanced: [{ torch: true }] });
-          setTorchOn(true);
-        } catch {
-          setTorchOn(false);
-        }
-      }
       setReady(true);
+      setStatusText(STATUS_READY);
     } catch (err) {
-      if (err?.name === "NotAllowedError") {
-        setCamError("Izin kamera ditolak. Aktifkan izin kamera browser atau unggah foto langsung.");
-      } else if (err?.name === "NotFoundError") {
-        setCamError("Perangkat kamera tidak ditemukan. Gunakan tombol unggah atau kamera HP.");
+      if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
+        setCamError("Izin kamera ditolak");
+        setStatusText("Izin kamera ditolak");
       } else {
-        setCamError("Kamera belum dapat diakses. Anda tetap bisa memindai lewat galeri atau kamera bawaan.");
+        setCamError("Kamera tidak tersedia");
+        setStatusText("Kamera tidak tersedia");
       }
       setReady(false);
     }
-  }, [facing, settings?.torchDefault, stopStream]);
+  }, [stopStream]);
 
   useEffect(() => {
     if (active && pageVisible) startStream();
@@ -121,7 +134,6 @@ export default function CameraCapture({
     return () => stopStream();
   }, [active, pageVisible, startStream, stopStream]);
 
-  /** Koordinat crop 0-1 dari kotak panduan di atas video yang di-object-cover. */
   const computeViewfinderCrop = useCallback(() => {
     const video = videoRef.current;
     const contEl = containerRef.current;
@@ -149,117 +161,115 @@ export default function CameraCapture({
     };
   }, []);
 
-  const triggerScan = useCallback(() => {
-    const video = videoRef.current;
-    if (!ready || loading || !video || !video.videoWidth) return;
-    onCaptureFrame(video, computeViewfinderCrop());
-  }, [ready, loading, computeViewfinderCrop, onCaptureFrame]);
-
+  // Loop Tahap F (~5 fps = 200 ms)
   useEffect(() => {
-    if (!active) return;
-    const handleKey = (e) => {
-      if (e.code !== "Space" && e.code !== "Enter") return;
-      const tag = document.activeElement?.tagName;
-      if (["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(tag)) return;
-      if (ready && !loading) {
-        e.preventDefault();
-        triggerScan();
-      }
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [active, ready, loading, triggerScan]);
-
-  // Mode pindai otomatis: kertas stabil di dalam kotak, jeda 2,5 detik antar-scan
-  useEffect(() => {
-    if (!active || !ready || !settings?.autoScan) {
-      setAutoStatus("");
+    if (!active || !ready) return;
+    if (!calibration) {
+      setStatusText(
+        serverStatus === "offline"
+          ? "Server belum terhubung"
+          : serverStatus === "no-calibration"
+            ? "Kalibrasi server belum tersedia"
+            : STATUS_READY
+      );
       return;
     }
 
-    let prevPixels = null;
-    let stableCount = 0;
-    let cooldownUntil = 0;
     const sampleCanvas = document.createElement("canvas");
+    const th = calibration.thresholds || {};
+    const requiredStable = Math.max(2, Math.min(Number(th.stable_frames || 2), 2));
+    const rearmMissingMs = Number(th.rearm_missing_s || 0.8) * 1000;
+    const rearmIndexDelta = Number(th.rearm_index_delta || 0.5);
 
     const timer = setInterval(() => {
-      const now = Date.now();
       if (loading) {
-        stableCount = 0;
+        setScanningLine(true);
+        setStatusText(STATUS_SCANNING);
         return;
       }
-      if (now < cooldownUntil) {
-        setAutoStatus("Jeda singkat antar-scan...");
-        return;
-      }
+
+      const now = Date.now();
+      if (now < cooldownUntilRef.current) return;
+
       const video = videoRef.current;
       if (!video || !video.videoWidth) return;
-      const crop = computeViewfinderCrop();
-      const curr = sampleVideoRegion(video, crop, sampleCanvas);
-      const { motion, colorfulRatio } = evaluateStabilityAndColor(prevPixels, curr);
-      prevPixels = curr;
 
-      if (colorfulRatio < 0.2) {
-        stableCount = 0;
-        setAutoStatus("Isi kotak dengan kertas indikator");
+      const crop = computeViewfinderCrop();
+      const pixels = sampleVideoRegion(video, crop, sampleCanvas);
+      const gate = evaluateTahapF(pixels, calibration, prevCenterRef.current);
+      prevCenterRef.current = gate.centerAb;
+
+      // Gerbang re-arm (§5.2 Tahap F.5)
+      if (!armedRef.current) {
+        if (!gate.passed) {
+          if (missingSinceRef.current === null) missingSinceRef.current = now;
+          if (now - missingSinceRef.current >= rearmMissingMs) {
+            armedRef.current = true;
+            missingSinceRef.current = null;
+            stableFramesRef.current = [];
+            setScanningLine(false);
+            setStatusText(STATUS_READY);
+          } else {
+            setScanningLine(false);
+            setStatusText(STATUS_SAVED);
+          }
+          return;
+        }
+        missingSinceRef.current = null;
+        if (
+          gate.liveIndex !== null &&
+          lastSavedIndexRef.current !== null &&
+          Math.abs(gate.liveIndex - lastSavedIndexRef.current) >= rearmIndexDelta
+        ) {
+          armedRef.current = true;
+          stableFramesRef.current = [];
+        } else {
+          setScanningLine(false);
+          setStatusText(STATUS_SAVED);
+          return;
+        }
+      }
+
+      // Belum lolos gerbang CIELAB Tahap F
+      if (!gate.passed) {
+        stableFramesRef.current = [];
+        setScanningLine(false);
+        if (gate.reason === "too_dark") {
+          setStatusText("Terlalu gelap, tambah cahaya");
+        } else if (gate.reason === "not_uniform") {
+          setStatusText("Posisikan kertas lebih merata di kotak");
+        } else {
+          setStatusText(STATUS_READY);
+        }
         return;
       }
-      if (motion < 10.5) {
-        stableCount++;
-        setAutoStatus(stableCount >= 4 ? "Memindai otomatis..." : "Tahan stabil...");
-        if (stableCount >= 5) {
-          stableCount = 0;
-          cooldownUntil = now + 2500;
-          onCaptureFrame(video, crop);
-        }
-      } else {
-        stableCount = 0;
-        setAutoStatus("Gerakan terdeteksi, tahan sejenak");
+
+      // Lolos warna & keseragaman: kumpulkan frame stabil berturut-turut
+      const captured = captureVideoFrame(video);
+      if (stableFramesRef.current.length === 0 || !gate.stable) {
+        stableFramesRef.current = [{ centerAb: gate.centerAb, frame: captured }];
+        setScanningLine(true);
+        setStatusText("Kertas terdeteksi, tahan sebentar…");
+        return;
+      }
+
+      stableFramesRef.current.push({ centerAb: gate.centerAb, frame: captured });
+      setScanningLine(true);
+      setStatusText(STATUS_SCANNING);
+
+      if (stableFramesRef.current.length >= requiredStable) {
+        const best = selectMedianFrame(stableFramesRef.current);
+        stableFramesRef.current = [];
+        if (best) onTriggerScan(best.frame);
       }
     }, 200);
 
     return () => clearInterval(timer);
-  }, [active, ready, loading, settings?.autoScan, computeViewfinderCrop, onCaptureFrame]);
-
-  async function toggleTorch(e) {
-    e.stopPropagation();
-    const track = streamRef.current?.getVideoTracks?.()[0];
-    if (!track) return;
-    const next = !torchOn;
-    try {
-      await track.applyConstraints({ advanced: [{ torch: next }] });
-      setTorchOn(next);
-    } catch {
-      /* abaikan bila torch gagal */
-    }
-  }
-
-  function handleSwitchCamera(e) {
-    e.stopPropagation();
-    const next = facing === "environment" ? "user" : "environment";
-    setFacing(next);
-    onSettingChange?.("cameraFacing", next);
-  }
-
-  function handleInputChange(e) {
-    const file = e.target.files?.[0];
-    if (file) onFileSelected(file);
-    e.target.value = "";
-  }
-
-  const boxSizeClass = VIEWFINDER_CLASS[settings?.viewfinderSize] || VIEWFINDER_CLASS.medium;
-  const statusText =
-    errorMessage || autoStatus || "Arahkan kertas indikator ke dalam kotak, lalu tekan Pindai";
+  }, [active, ready, loading, calibration, serverStatus, computeViewfinderCrop, onTriggerScan]);
 
   return (
     <>
-      <div
-        ref={containerRef}
-        id="view"
-        className={`view ${loading ? "busy" : ""}`}
-        onClick={() => ready && !loading && triggerScan()}
-        style={{ cursor: ready && !loading ? "pointer" : "default" }}
-      >
+      <div ref={containerRef} id="view" className={`view ${scanningLine || loading ? "busy" : ""}`}>
         <video
           ref={videoRef}
           playsInline
@@ -268,43 +278,8 @@ export default function CameraCapture({
           style={{ opacity: ready ? 1 : 0 }}
         />
 
-        <span className="vtag">{ready ? "Kamera aktif" : "Kertas indikator"}</span>
-
-        <div className="vctl" onClick={(e) => e.stopPropagation()}>
-          {torchSupported && (
-            <button
-              type="button"
-              onClick={toggleTorch}
-              className={torchOn ? "on" : ""}
-              aria-label={torchOn ? "Matikan senter" : "Nyalakan senter"}
-              title={torchOn ? "Matikan senter" : "Nyalakan senter"}
-            >
-              <Icon name="flash" className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleSwitchCamera}
-            aria-label="Ganti kamera depan atau belakang"
-            title="Ganti kamera"
-          >
-            <Icon name="switch" className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => galleryInputRef.current?.click()}
-            disabled={loading}
-            aria-label="Unggah foto dari galeri"
-            title="Unggah foto dari galeri"
-          >
-            <Icon name="image" className="h-4 w-4" />
-          </button>
-        </div>
-
-        {flashCue && <div aria-hidden="true" className="flash" />}
-
         {ready ? (
-          <div ref={viewfinderRef} className={`roi ${boxSizeClass}`}>
+          <div ref={viewfinderRef} className="roi h-40 w-40 sm:h-48 sm:w-48">
             <span className="c" />
             <span className="c" />
             <span className="c" />
@@ -312,66 +287,15 @@ export default function CameraCapture({
             <span id="obj">⌖</span>
           </div>
         ) : (
-          <div id="view-empty" onClick={(e) => e.stopPropagation()}>
-            {camError ? (
-              <>
-                <p className="muted">{camError}</p>
-                <div id="hist-actions" style={{ justifyContent: "center" }}>
-                  <button
-                    type="button"
-                    className="btn primary"
-                    onClick={() => nativeCaptureRef.current?.click()}
-                    disabled={loading}
-                  >
-                    <Icon name="camera" className="h-4 w-4" />
-                    Ambil Foto / Pilih File
-                  </button>
-                  <button type="button" className="btn" onClick={startStream}>
-                    <Icon name="refresh" className="h-4 w-4" />
-                    Coba Kamera Lagi
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p className="muted">Menyalakan kamera...</p>
-            )}
+          <div id="view-empty">
+            <p className="muted">{camError || STATUS_OPENING}</p>
           </div>
         )}
-
-        <button
-          type="button"
-          className="shutter"
-          onClick={(e) => {
-            e.stopPropagation();
-            if (ready) triggerScan();
-            else nativeCaptureRef.current?.click();
-          }}
-          disabled={loading}
-        >
-          {loading ? "Memindai..." : ready ? "Pindai" : "Ambil Foto"}
-        </button>
       </div>
 
       <p id="status" role="status">
         {statusText}
       </p>
-
-      {/* Urutan input file dipertahankan (0: kamera bawaan, 1: galeri) */}
-      <input
-        ref={nativeCaptureRef}
-        type="file"
-        accept="image/jpeg,image/png"
-        capture="environment"
-        onChange={handleInputChange}
-        hidden
-      />
-      <input
-        ref={galleryInputRef}
-        type="file"
-        accept="image/jpeg,image/png"
-        onChange={handleInputChange}
-        hidden
-      />
     </>
   );
 }

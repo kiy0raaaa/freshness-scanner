@@ -1,9 +1,7 @@
 // src/components/HomePage.jsx
-// Beranda janganBasi!: hero carousel & baris poster bersumber dari foto dataset backend
-// (kertas indikator antosianin), plus panduan singkat dan footer.
+// Beranda janganBasi!: konten statis spektrum skala, panduan singkat, catatan contoh, dan footer.
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { getDatasetSamples, resolveApiUrl } from "../api/scanApi";
+import { useEffect, useState } from "react";
 import { SCALE_GUIDE } from "../constants/scale";
 
 const SLIDE_INTERVAL = 4000;
@@ -11,100 +9,55 @@ const SLIDE_INTERVAL = 4000;
 const GUIDE_STEPS = [
   {
     title: "1 · Siapkan kertas",
-    desc: "Rendam/tempel kertas indikator antosianin pada uap sampel hingga warnanya berubah stabil.",
+    desc: "Tempelkan kertas indikator antosianin pada uap pangan hingga warnanya stabil.",
   },
   {
-    title: "2 · Tangkap foto",
-    desc: "Letakkan kertas di dalam kotak pemindai, jaga cahaya rata dan hindari bayangan atau kilau.",
+    title: "2 · Arahkan kamera",
+    desc: "Buka menu Scan dan arahkan kamera belakang ke kertas di pencahayaan yang cukup.",
   },
   {
-    title: "3 · Pindai otomatis",
-    desc: "Warna kertas diekstrak (Hue/HSV) lalu diklasifikasi ke skala 1-5 oleh model dataset.",
+    title: "3 · Baca otomatis",
+    desc: "Sistem mengukur warna kertas di ruang CIELAB untuk memperkirakan skala kesegaran 1–5.",
   },
   {
-    title: "4 · Simpan hasil",
-    desc: "Hasil masuk ke riwayat, bisa diekspor CSV atau dikoreksi ke dataset saat Dev Mode aktif.",
+    title: "4 · Cek sebelum makan",
+    desc: "Hasil pindai membantu indikasi awal dan bukan pengganti uji laboratorium atau pemeriksaan bau/tekstur.",
   },
 ];
 
 const READING_FACTORS = [
   {
     title: "Cahaya",
-    desc: "Gunakan cahaya yang cukup dan netral agar warna kertas tidak terbaca terlalu gelap.",
+    desc: "Gunakan cahaya cukup dan merata agar warna kertas terbaca jelas tanpa bayangan gelap atau silau.",
   },
   {
-    title: "Jarak & fokus",
-    desc: "Isi kotak pemindai dengan kertas, jangan terlalu jauh agar ROI tetap tajam.",
+    title: "Fokus & stabil",
+    desc: "Tahan kamera sekitar 1 detik sampai garis pemindai bergerak dan hasil tersimpan.",
   },
   {
-    title: "Sudut kertas",
-    desc: "Hadapkan permukaan kertas sejajar kamera supaya refleksi tidak mengubah hue.",
+    title: "Latar netral",
+    desc: "Cincin netral di sekitar kertas membantu mengoreksi white balance kamera ponsel.",
   },
 ];
 
-export default function HomePage({ hidden = false, onSecretTap }) {
+export default function HomePage({ hidden = false }) {
   const [index, setIndex] = useState(0);
-  const [samples, setSamples] = useState({});
-  const tapRef = useRef({ count: 0, lastAt: 0 });
-
-  useEffect(() => {
-    let alive = true;
-    getDatasetSamples()
-      .then((data) => {
-        if (alive) setSamples(data || {});
-      })
-      .catch(() => {
-        /* server offline: pakai tampilan cadangan */
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  // Satu slide/poster per skala kesegaran, memakai foto dataset bila tersedia
-  const slides = useMemo(
-    () =>
-      SCALE_GUIDE.map((s) => {
-        const first = samples?.[String(s.skala)]?.[0];
-        return {
-          ...s,
-          photo: first ? resolveApiUrl(first.url) : null,
-        };
-      }),
-    [samples]
-  );
 
   useEffect(() => {
     if (hidden) return;
     const timer = setInterval(() => {
-      setIndex((i) => (i + 1) % slides.length);
+      setIndex((i) => (i + 1) % SCALE_GUIDE.length);
     }, SLIDE_INTERVAL);
     return () => clearInterval(timer);
-  }, [hidden, slides.length]);
-
-  useEffect(() => {
-    if (index >= slides.length) setIndex(0);
-  }, [slides.length, index]);
-
-  function handleTap() {
-    const now = Date.now();
-    const prev = tapRef.current;
-    const count = now - prev.lastAt < 1200 ? prev.count + 1 : 1;
-    tapRef.current = { count, lastAt: now };
-    if (count >= 5) {
-      tapRef.current = { count: 0, lastAt: 0 };
-      onSecretTap?.();
-    }
-  }
+  }, [hidden]);
 
   return (
     <section id="home" hidden={hidden}>
       <div className="hero cut">
         <div className="track" id="track" style={{ transform: `translateX(-${index * 100}%)` }}>
-          {slides.map((s) => (
-            <div key={s.skala} className={`slide ${s.photo ? "has-img" : ""}`}>
-              {s.photo && <img className="bg" src={s.photo} alt="" loading="lazy" />}
-              {!s.photo && <i aria-hidden="true">{s.emoji}</i>}
+          {SCALE_GUIDE.map((s) => (
+            <div key={s.skala} className="slide">
+              <i aria-hidden="true">{s.emoji}</i>
               <h3>
                 Skala {s.skala} · {s.nama}
               </h3>
@@ -115,7 +68,7 @@ export default function HomePage({ hidden = false, onSecretTap }) {
       </div>
 
       <div className="dots" id="dots">
-        {slides.map((s, i) => (
+        {SCALE_GUIDE.map((s, i) => (
           <button
             key={s.skala}
             type="button"
@@ -128,21 +81,12 @@ export default function HomePage({ hidden = false, onSecretTap }) {
 
       <h2>Spektrum skala kesegaran</h2>
       <div className="row" id="row">
-        {slides.map((s) => (
-          <div key={s.skala} className={`poster cut ${s.photo ? "has-img" : ""}`}>
-            {s.photo ? (
-              <>
-                <img src={s.photo} alt={`Contoh kertas indikator skala ${s.skala}`} loading="lazy" />
-                <span className="cap">
-                  {s.skala} · {s.nama}
-                </span>
-              </>
-            ) : (
-              <>
-                <i aria-hidden="true">{s.emoji}</i>
-                <span className="cap">{s.skala}</span>
-              </>
-            )}
+        {SCALE_GUIDE.map((s) => (
+          <div key={s.skala} className="poster cut">
+            <i aria-hidden="true">{s.emoji}</i>
+            <span className="cap">
+              {s.skala} · {s.nama}
+            </span>
           </div>
         ))}
       </div>
@@ -167,11 +111,14 @@ export default function HomePage({ hidden = false, onSecretTap }) {
         ))}
       </div>
 
-      <footer>
-        <p onClick={handleTap} className="note" style={{ cursor: "default" }}>
-          janganBasi! Cek dulu sebelum dimakan. Pengukuran memakai kertas indikator antosianin &
-          dataset internal.
+      <div className="box" style={{ marginTop: 24 }}>
+        <p className="note" style={{ marginTop: 0 }}>
+          Data produk di halaman ini masih contoh. Pemindaian nyata membaca warna kertas indikator antosianin.
         </p>
+      </div>
+
+      <footer>
+        <p className="note">janganBasi! Cek dulu sebelum dimakan.</p>
       </footer>
     </section>
   );

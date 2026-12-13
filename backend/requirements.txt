@@ -1,7 +1,5 @@
-fastapi
-uvicorn[standard]
-python-multipart
-opencv-python-headless
-numpy
-scikit-learn
-joblib
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
+opencv-python-headless==5.1.0.95
+numpy==2.5.5

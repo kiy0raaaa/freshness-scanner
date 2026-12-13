@@ -30,12 +30,6 @@ const NAV = [
   },
 ];
 
-const DATASET = {
-  id: "dataset",
-  label: "Dataset",
-  path: "M12 3c4.4 0 8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3V6c0-1.7 3.6-3 8-3zM4 8c0 1.7 3.6 3 8 3s8-1.3 8-3",
-};
-
 function Logo() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -50,9 +44,7 @@ function Logo() {
   );
 }
 
-export default function Bar({ tab, onTabChange, dark, onToggleTheme, devMode = false }) {
-  const items = devMode ? [...NAV, DATASET] : NAV;
-
+export default function Bar({ tab, onTabChange, dark, onToggleTheme }) {
   return (
     <div className="bar">
       <header>
@@ -78,7 +70,7 @@ export default function Bar({ tab, onTabChange, dark, onToggleTheme, devMode = f
       </header>
 
       <nav aria-label="Navigasi utama">
-        {items.map((item) => {
+        {NAV.map((item) => {
           const active = tab === item.id;
           return (
             <button

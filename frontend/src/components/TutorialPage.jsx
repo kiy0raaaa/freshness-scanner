@@ -4,30 +4,30 @@
 const STEPS = [
   {
     title: "1. Buka Scan",
-    desc: "Tekan menu Scan, lalu izinkan akses kamera bila diminta. Kertas indikator antosianin harus sudah berubah warna setelah kontak dengan sampel.",
+    desc: "Tekan menu Scan, lalu izinkan akses kamera belakang bila diminta. Pastikan kertas indikator antosianin sudah berubah warna setelah kontak dengan uap sampel.",
   },
   {
     title: "2. Arahkan kamera",
-    desc: "Posisikan kertas di dalam kotak pemindai hingga memenuhi area bidik. Pemindaian otomatis dapat diaktifkan dari Settings.",
+    desc: "Posisikan kertas indikator di dalam kotak pemindai dan tahan stabil sekitar 1 detik. Pemindaian berjalan otomatis tanpa perlu menekan tombol.",
   },
   {
     title: "3. Baca hasil",
-    desc: "Skala 1-5, warna kertas terukur, dan warna referensi dataset ditampilkan. Nama sampel bisa langsung diisi lalu hasilnya tersimpan di Riwayat.",
+    desc: "Setelah kertas terkunci, nama warna kertas, tingkat keamanan (skala 1–5), dan sisa waktu (bila tersedia pada kalibrasi) ditampilkan lalu tersimpan ke Riwayat.",
   },
 ];
 
 const NOTES = [
   {
-    title: "Cahaya netral",
-    desc: "Hindari cahaya berwarna (lampu kuning pekat) karena dapat menggeser hue kertas indikator.",
+    title: "Cahaya cukup & merata",
+    desc: "Hindari bayangan gelap atau kilau lampu berlebih agar kamera membaca warna kertas secara akurat.",
   },
   {
-    title: "Area kertas saja",
-    desc: "Pastikan ROI hanya berisi kertas. Latar selain kertas (mis. meja) bisa menurunkan keyakinan model.",
+    title: "Fokus pada kertas indikator",
+    desc: "Wajah, tangan, meja, atau kardus tidak akan memicu pemindaian. Pastikan kertas berwarna jelas terlihat di kotak bidik.",
   },
   {
     title: "Satu kertas satu sampel",
-    desc: "Gunakan kertas baru untuk setiap sampel agar warna tidak tercampur dari pengukuran sebelumnya.",
+    desc: "Gunakan kertas baru untuk setiap sampel dan tetap cek kondisi pangan sebelum dikonsumsi.",
   },
 ];
 
