@@ -27,8 +27,8 @@ PALETTE_BGR = {
     5: (96, 27, 216),   # #D81B60 merah muda
     4: (226, 43, 138),  # #8A2BE2 ungu
     3: (229, 136, 30),  # #1E88E5 biru
-    2: (123, 137, 0),   # #00897B toska
-    1: (50, 125, 46),   # #2E7D32 hijau
+    2: (71, 160, 67),   # #43A047 hijau
+    1: (51, 202, 192),  # #C0CA33 kuning-hijau
 }
 
 # 10 tingkat warna kulit skala Monk (RGB -> BGR) dari terang ke gelap
@@ -160,7 +160,7 @@ def test_negative_monk_skin_all_tones_and_lighting(gate):
         ("dinding_abu", (195, 198, 200)),
         ("dinding_krem", (205, 222, 232)),
         ("kertas_putih", (245, 245, 245)),
-        ("baju_kuning_luar_tangga", (0, 215, 255)),
+        ("coklat_luar_tangga", (45, 75, 115)),
         ("objek_jingga_luar_tangga", (20, 120, 245)),
     ],
 )

@@ -43,8 +43,9 @@ def _make_indicator_bytes(paper_hex: str, bg_hex: str = "#EAE6DF", ext: str = ".
         ("#D81B60", 5, "merah muda"),
         ("#8A2BE2", 4, "ungu"),
         ("#1E88E5", 3, "biru"),
-        ("#00897B", 2, "toska"),
-        ("#2E7D32", 1, "hijau"),
+        ("#00897B", 2, "hijau-kebiruan"),
+        ("#43A047", 2, "hijau"),
+        ("#C0CA33", 1, "kuning"),
     ],
 )
 def test_api_scan_accepts_indicator_and_matches_contract(target_hex, expected_skala, expected_color_name):

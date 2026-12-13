@@ -131,8 +131,8 @@ def lab_hue(a: float, b: float) -> float:
 
 
 def unwrap_hue(h_deg: float) -> float:
-    """Buka lompatan 0/360 (merah antosianin ada di sekitar 0/360) -> tangga monoton (K8)."""
-    return h_deg + 360.0 if h_deg < 100.0 else h_deg
+    """Buka lompatan 0/360 dengan pivot 45 deg agar merah->ungu->biru->hijau->kuning monoton."""
+    return h_deg + 360.0 if h_deg < 45.0 else h_deg
 
 
 def clamp(value: float, low: float = 0.0, high: float = 1.0) -> float:
@@ -148,14 +148,16 @@ def color_name(h_deg: float, chroma: float) -> str:
         return "merah muda"
     if h < 45.0:
         return "merah"
-    if h < 70.0:
+    if h < 80.0:
         return "jingga"
-    if h < 100.0:
+    if h < 110.0:
         return "kuning"
-    if h < 160.0:
+    if h < 130.0:
+        return "kuning-hijau"
+    if h < 170.0:
         return "hijau"
     if h < 205.0:
-        return "toska"
+        return "hijau-kebiruan"
     if h < 295.0:
         return "biru"
     if h < 340.0:
@@ -485,6 +487,7 @@ class IndicatorGate:
         med_L = float(np.median(roi_lab[..., 0]))
         med_a = float(np.median(roi_lab[..., 1]))
         med_b = float(np.median(roi_lab[..., 2]))
+        med_C = math.hypot(med_a, med_b)
         std_ab = max(float(np.std(roi_lab[..., 1])), float(np.std(roi_lab[..., 2])))
 
         if med_L < th["L_min"]:
@@ -494,23 +497,31 @@ class IndicatorGate:
         if std_ab > th["max_std_ab"]:
             return self._reject("not_uniform", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
 
-        # 5. Veto kulit + wajah ------------------------------------------------
-        ycrcb = cv2.cvtColor(roi_u8, cv2.COLOR_BGR2YCrCb)
-        cr, cb = ycrcb[..., 1], ycrcb[..., 2]
-        skin = ((cr >= SKIN_CR[0]) & (cr <= SKIN_CR[1]) & (cb >= SKIN_CB[0]) & (cb <= SKIN_CB[1]))
-        if float(skin.mean()) > th["skin_max"]:
-            return self._reject("skin", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
+        # 5. Veto kulit (hanya bila C* < 40 agar kuning pudar tidak ditolak) + veto wajah penuh
+        if med_C < 40.0:
+            ycrcb = cv2.cvtColor(roi_u8, cv2.COLOR_BGR2YCrCb)
+            cr, cb = ycrcb[..., 1], ycrcb[..., 2]
+            skin = ((cr >= SKIN_CR[0]) & (cr <= SKIN_CR[1]) & (cb >= SKIN_CB[0]) & (cb <= SKIN_CB[1]))
+            if float(skin.mean()) > th["skin_max"]:
+                return self._reject("skin", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
         if self._face_overlaps(face_img, face_paper_box):
             return self._reject("face", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
 
         # 6. Di dalam tangga? --------------------------------------------------
         h_deg = lab_hue(med_a, med_b)
         u = unwrap_hue(h_deg)
-        med_C = math.hypot(med_a, med_b)
         skala, idx = self.classify(u)
         proto = self.classes[skala]
+        c_floor = float(proto.get("c_floor", th["c_min"]))
+        hue_lo = proto.get("hue_lo")
+        hue_hi = proto.get("hue_hi")
         dab = math.hypot(med_a - float(proto["a"]), med_b - float(proto["b"]))
-        if med_C < th["c_min"] or dab > th["dab_max"]:
+        if (
+            med_C < max(th["c_min"], c_floor)
+            or dab > th["dab_max"]
+            or (hue_lo is not None and u < float(hue_lo))
+            or (hue_hi is not None and u > float(hue_hi))
+        ):
             return self._reject("out_of_palette", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
 
         # 7. Keyakinan + klasifikasi akhir -------------------------------------

@@ -52,19 +52,44 @@ DEFAULT_GLARE_C = 8.0            # dan C* < 8
 DEFAULT_GLARE_MAX = 0.05         # rasio piksel glare maksimum
 DEFAULT_CONF_MIN = 0.35          # keyakinan minimum agar hasil disimpan
 
-# Prototipe default literatur (§5.1) - HANYA dipakai sebagai fallback kelas yang tidak ada di CSV
-FALLBACK_LADDER = {5: 369.4, 4: 313.1, 3: 275.2, 2: 182.3, 1: 140.4}
+# Prototipe default literatur (§5.1 + Patch Tahap Akhir Kuning-Hijau)
+FALLBACK_LADDER_YELLOW = {5: 369.4, 4: 313.1, 3: 275.2, 2: 140.4, 1: 108.0}
+FALLBACK_LADDER_GREEN = {5: 369.4, 4: 313.1, 3: 275.2, 2: 182.3, 1: 140.4}
+FALLBACK_LADDER = FALLBACK_LADDER_YELLOW
 
-# Palet indikator terdokumentasi repo: hex dari model_manager.SCALE_INFO (§1),
-# h°/C* dari §4, tangga u dari §5.1. Dipakai sebagai fallback literatur (§5.3)
-# bila CSV tidak layak untuk kelas tersebut.
-LITERATURE_PALETTE = {
+LITERATURE_WINDOWS_YELLOW = {
+    5: {"hue_lo": 341.0, "hue_hi": 394.0, "c_floor": 35.0},
+    4: {"hue_lo": 294.0, "hue_hi": 341.0, "c_floor": 18.0},
+    3: {"hue_lo": 229.0, "hue_hi": 294.0, "c_floor": 18.0},
+    2: {"hue_lo": 125.0, "hue_hi": 229.0, "c_floor": 18.0},
+    1: {"hue_lo": 92.0, "hue_hi": 125.0, "c_floor": 40.0},
+}
+LITERATURE_WINDOWS_GREEN = {
+    5: {"hue_lo": 341.0, "hue_hi": 394.0, "c_floor": 35.0},
+    4: {"hue_lo": 294.0, "hue_hi": 341.0, "c_floor": 18.0},
+    3: {"hue_lo": 229.0, "hue_hi": 294.0, "c_floor": 18.0},
+    2: {"hue_lo": 165.0, "hue_hi": 229.0, "c_floor": 18.0},
+    1: {"hue_lo": 125.0, "hue_hi": 165.0, "c_floor": 18.0},
+}
+
+# Palet indikator terdokumentasi repo:
+# Cabang A (ujung kuning-hijau/kuning): merah/pink -> ungu -> biru -> hijau -> kuning-hijau
+LITERATURE_PALETTE_YELLOW = {
+    5: {"label": "Segar", "hex": "#D81B60"},
+    4: {"label": "Cukup Segar", "hex": "#8A2BE2"},
+    3: {"label": "Kualitas Menurun", "hex": "#1E88E5"},
+    2: {"label": "Basi", "hex": "#43A047"},
+    1: {"label": "Tidak Layak Konsumsi", "hex": "#C0CA33"},
+}
+# Cabang B (ujung hijau): teal vs hijau tua
+LITERATURE_PALETTE_GREEN = {
     5: {"label": "Segar", "hex": "#D81B60"},
     4: {"label": "Cukup Segar", "hex": "#8A2BE2"},
     3: {"label": "Kualitas Menurun", "hex": "#1E88E5"},
     2: {"label": "Basi", "hex": "#00897B"},
     1: {"label": "Tidak Layak Konsumsi", "hex": "#2E7D32"},
 }
+LITERATURE_PALETTE = LITERATURE_PALETTE_YELLOW
 
 # Ambang gerbang hasil uji sandbox (§5.2, 0/72 false positive; 23/25 kertas diterima).
 # `blur_var_min` tidak disebut di §5.2 (hanya "varian Laplacian < ambang") -> nilai awal CV.
@@ -116,12 +141,8 @@ def mad(values, center):
 
 
 def unwrap_hue(h_deg):
-    """Buka lompatan 0/360 agar tangga warna monoton (menghindari masalah K8).
-
-    Merah antosianin berada di sekitar 0/360 deg; hue 350 dan 10 sebenarnya berdekatan.
-    Dengan u = h + 360 saat h < 100, tangga menjadi turun monoton tanpa lompatan.
-    """
-    return h_deg + 360.0 if h_deg < 100.0 else h_deg
+    """Buka lompatan 0/360 dengan pivot 45 deg agar tangga merah->ungu->biru->hijau->kuning monoton."""
+    return h_deg + 360.0 if h_deg < 45.0 else h_deg
 
 
 def lab_hue(a_star, b_star):
@@ -161,12 +182,29 @@ def hex_to_rgb255(hex_str):
     return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
 
 
-def build_literature_classes():
-    """Kelas prototipe dari palet literatur repo (§1 hex + §5.1 tangga u)."""
+def detect_ladder_end(stats):
+    """Deteksi ujung tangga dari median h° kelas skala terendah (85..125 -> yellow, 125..200 -> green)."""
+    if not stats:
+        return "yellow"
+    lowest = min(stats.values(), key=lambda st: st["skala"])
+    h = lowest["h_deg"]
+    if 85.0 <= h <= 125.0:
+        return "yellow"
+    if 125.0 < h <= 200.0:
+        return "green"
+    return "yellow"
+
+
+def build_literature_classes(ladder_end="yellow"):
+    """Kelas prototipe dari palet literatur repo (Cabang A yellow atau Cabang B green)."""
+    palette = LITERATURE_PALETTE_GREEN if ladder_end == "green" else LITERATURE_PALETTE_YELLOW
+    windows = LITERATURE_WINDOWS_GREEN if ladder_end == "green" else LITERATURE_WINDOWS_YELLOW
+    ladder = FALLBACK_LADDER_GREEN if ladder_end == "green" else FALLBACK_LADDER_YELLOW
     out = {}
-    for skala, info in LITERATURE_PALETTE.items():
+    for skala, info in palette.items():
         r, g, b = hex_to_rgb255(info["hex"])
         L, a, bb = srgb_to_lab255(r, g, b)
+        win = windows[skala]
         out[str(skala)] = {
             "skala": skala,
             "label": info["label"],
@@ -175,16 +213,21 @@ def build_literature_classes():
             "L": round(L, 2), "a": round(a, 2), "b": round(bb, 2),
             "C": round(math.hypot(a, bb), 2),
             "h_deg": round(lab_hue(a, bb), 2),
-            "u": FALLBACK_LADDER[skala],
+            "u": round(unwrap_hue(lab_hue(a, bb)), 2),
+            "hue_lo": win["hue_lo"],
+            "hue_hi": win["hue_hi"],
+            "c_floor": win["c_floor"],
+            "n": 0,
             "source": "default-literature",
         }
-    return out
+    return out, ladder
 
 
-def literature_bounds():
+def literature_bounds(ladder=None):
     """Batas kelas = titik tengah tangga u literatur (skala menaik seiring u)."""
-    order = sorted(FALLBACK_LADDER)
-    us = [FALLBACK_LADDER[k] for k in order]
+    lad = ladder or FALLBACK_LADDER_YELLOW
+    order = sorted(lad)
+    us = [lad[k] for k in order]
     return {f"{order[i]}|{order[i + 1]}": round((us[i] + us[i + 1]) / 2.0, 2)
             for i in range(len(order) - 1)}
 
@@ -491,6 +534,8 @@ def main():
                     help="Sertakan baris kalibrasi_buffer_pH ke prototipe kelas")
     ap.add_argument("--ladder-source", choices=["auto", "literature", "csv"], default="auto",
                     help="Tangga aktif: 'auto' pakai CSV bila layak, selain itu palet literatur repo")
+    ap.add_argument("--ladder-end", choices=["auto", "yellow", "green"], default="auto",
+                    help="Ujung tangga skala 1: 'yellow' (kubis/ubi ungu), 'green' (telang), atau 'auto' dari CSV")
     args = ap.parse_args()
 
     scale_map = parse_scale_map(args.scale_map)
@@ -618,22 +663,29 @@ def main():
     if ladder_source == "auto":
         ladder_source = "csv" if csv_max_c >= LITERATURE_THRESHOLDS["c_min"] else "literature"
 
+    ladder_end = detect_ladder_end(stats) if args.ladder_end == "auto" else args.ladder_end
+    windows_map = LITERATURE_WINDOWS_GREEN if ladder_end == "green" else LITERATURE_WINDOWS_YELLOW
+
     if ladder_source == "literature":
-        print(f"\n[TANGGA] Palet literatur repo dipakai. CSV tidak layak: C* max {csv_max_c:.1f} "
+        print(f"\n[TANGGA] Palet literatur repo dipakai (ladder_end={ladder_end}). CSV tidak layak: C* max {csv_max_c:.1f} "
               f"< c_min {LITERATURE_THRESHOLDS['c_min']:.0f}.")
-        active_classes = build_literature_classes()
-        active_ladder = {str(k): FALLBACK_LADDER[k] for k in sorted(FALLBACK_LADDER)}
-        active_bounds = literature_bounds()
+        active_classes, lit_ladder = build_literature_classes(ladder_end)
+        active_ladder = {str(k): round(lit_ladder[k], 2) for k in sorted(lit_ladder)}
+        active_bounds = literature_bounds(lit_ladder)
         active_thresholds = dict(LITERATURE_THRESHOLDS)
         active_source = "default-literature"
     else:
-        print(f"\n[TANGGA] Tangga CSV dipakai (C* max {csv_max_c:.1f} "
+        print(f"\n[TANGGA] Tangga CSV dipakai (ladder_end={ladder_end}, C* max {csv_max_c:.1f} "
               f">= c_min {LITERATURE_THRESHOLDS['c_min']:.0f}).")
         active_classes = {
             str(st["skala"]): {
                 "skala": st["skala"], "label": label, "hex": None, "rgb": None,
                 "L": round(st["L"], 2), "a": round(st["a"], 2), "b": round(st["b"], 2),
                 "C": round(st["C"], 2), "h_deg": round(st["h_deg"], 2), "u": round(st["u"], 2),
+                "hue_lo": windows_map.get(st["skala"], {}).get("hue_lo"),
+                "hue_hi": windows_map.get(st["skala"], {}).get("hue_hi"),
+                "c_floor": windows_map.get(st["skala"], {}).get("c_floor", round(c_min, 1)),
+                "n": st["n"],
                 "C_p5": round(st["C_p5"], 2),
                 "source": "csv" if st["n"] >= 10 else "csv:low_sample",
             }
@@ -677,14 +729,16 @@ def main():
         "inconsistencies": inconsistencies,
     }
 
+    adjacent_similar = any(not d["terpisah"] for d in deltas)
     out = {
         "version": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": active_source,
         "ladder_source": ladder_source,
+        "ladder_end": ladder_end,
         "class_column": class_col,
         "scale_map": scale_map,
-        "color_space": "CIELAB D65; u = h_deg + 360 bila h_deg < 100",
+        "color_space": "CIELAB D65; u = h_deg + 360 bila h_deg < 45",
         "ladder": active_ladder,
         "boundaries": active_bounds,
         "classes": active_classes,
@@ -707,6 +761,7 @@ def main():
             "csv_max_chroma": round(csv_max_c, 2),
             "freshness_palette_changed": ladder_source == "literature",
             "blur_var_min_source": "assumed-default",
+            "adjacent_classes_similar": adjacent_similar,
             "inconsistencies": inconsistencies,
         },
     }

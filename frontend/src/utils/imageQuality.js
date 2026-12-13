@@ -37,9 +37,9 @@ export function labHue(a, b) {
   return ((deg % 360.0) + 360.0) % 360.0;
 }
 
-/** Unwrap hue agar tangga merah->ungu->biru->hijau monoton (identik dengan indicator_gate.unwrap_hue). */
+/** Unwrap hue dengan pivot 45 deg agar tangga merah->ungu->biru->hijau->kuning monoton (identik dengan indicator_gate.unwrap_hue). */
 export function unwrapHue(hDeg) {
-  return hDeg < 100.0 ? hDeg + 360.0 : hDeg;
+  return hDeg < 45.0 ? hDeg + 360.0 : hDeg;
 }
 
 /** Indeks kontinu 1.0-5.0 dari interpolasi linear u terhadap tangga kalibrasi. */
@@ -112,6 +112,10 @@ export function evaluateTahapF(pixels, calibration, prevCenterAb = null) {
   const maxStdAb = Number(th.max_std_ab);
   const lMin = Number(th.L_min);
   const ladderVals = Object.values(calibration.ladder).map(Number);
+  const classList = calibration.classes ? Object.values(calibration.classes) : [];
+  const hasExplicitWindows = classList.some(
+    (c) => c && c.hue_lo != null && c.hue_hi != null
+  );
 
   const total = pixels.length / 4;
   const Ls = new Array(total);
@@ -135,16 +139,35 @@ export function evaluateTahapF(pixels, calibration, prevCenterAb = null) {
     sumA += a;
     sumB += b;
     const chroma = Math.hypot(a, b);
-    if (chroma >= cMin) {
-      const u = unwrapHue(labHue(a, b));
-      if (inLadderWindow(u, ladderVals, 45.0)) {
-        validCount++;
-        validLs.push(L);
-        validAs.push(a);
-        validBs.push(b);
-        sumValidA += a;
-        sumValidB += b;
+    const u = unwrapHue(labHue(a, b));
+    let matchesClass = false;
+    if (hasExplicitWindows) {
+      for (let k = 0; k < classList.length; k++) {
+        const cls = classList[k];
+        const minC =
+          cls.skala === 1 && Number(cls.c_floor) >= 40
+            ? Number(cls.c_floor)
+            : cMin;
+        if (
+          chroma >= minC &&
+          u >= Number(cls.hue_lo) &&
+          u <= Number(cls.hue_hi)
+        ) {
+          matchesClass = true;
+          break;
+        }
       }
+    } else if (chroma >= cMin && inLadderWindow(u, ladderVals, 45.0)) {
+      matchesClass = true;
+    }
+
+    if (matchesClass) {
+      validCount++;
+      validLs.push(L);
+      validAs.push(a);
+      validBs.push(b);
+      sumValidA += a;
+      sumValidB += b;
     }
   }
 

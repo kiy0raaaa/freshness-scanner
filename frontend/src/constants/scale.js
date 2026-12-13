@@ -7,7 +7,7 @@ export const SCALE_GUIDE = [
     nama: "Segar",
     warna: "#D81B60",
     emoji: "🔴",
-    arti: "Merah-pink (pH rendah); amina volatil (TVB-N) masih minimal.",
+    arti: "Merah-pink (pH rendah); indikasi warna kertas menunjukkan kondisi segar.",
   },
   {
     skala: 4,
@@ -26,16 +26,16 @@ export const SCALE_GUIDE = [
   {
     skala: 2,
     nama: "Basi",
-    warna: "#00897B",
+    warna: "#43A047",
     emoji: "🟢",
-    arti: "Hijau-toska (pH basa); indikasi pembusukan sudah jelas.",
+    arti: "Hijau (pH basa); indikasi warna pembusukan sudah jelas.",
   },
   {
     skala: 1,
     nama: "Tidak Layak Konsumsi",
-    warna: "#2E7D32",
-    emoji: "🟢",
-    arti: "Hijau (pH basa lanjut); sampel tidak layak dikonsumsi.",
+    warna: "#C0CA33",
+    emoji: "🟡",
+    arti: "Kuning-hijau (pH basa lanjut); indikasi warna tahap akhir, sampel tidak layak dikonsumsi.",
   },
 ];
 
@@ -44,7 +44,7 @@ export const EMOJI_BY_SCALE = {
   4: "🟣",
   3: "🔵",
   2: "🟢",
-  1: "🟢",
+  1: "🟡",
 };
 
 export function emojiOf(skala) {

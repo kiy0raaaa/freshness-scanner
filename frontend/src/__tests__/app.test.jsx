@@ -141,12 +141,12 @@ describe("Tahap F CIELAB gate (evaluateTahapF & selectMedianFrame)", () => {
 });
 
 describe("Pemetaan UI §2.6 (ResultCard, HistPage, emoji, sisa waktu jujur)", () => {
-  it("memakai emoji 🟢 untuk skala 1 (bukan ⚫) dan menampilkan '—' tanpa data CSV", () => {
+  it("memakai emoji 🟡 untuk skala 1 (bukan ⚫) dan menampilkan '—' tanpa data CSV", () => {
     expect(emojiOf(5)).toBe("🔴");
     expect(emojiOf(4)).toBe("🟣");
     expect(emojiOf(3)).toBe("🔵");
     expect(emojiOf(2)).toBe("🟢");
-    expect(emojiOf(1)).toBe("🟢");
+    expect(emojiOf(1)).toBe("🟡");
 
     expect(safetyOf(5)).toBe("✅ Aman");
     expect(safetyOf(4)).toBe("✅ Aman");
@@ -200,7 +200,7 @@ describe("Pemetaan UI §2.6 (ResultCard, HistPage, emoji, sisa waktu jujur)", ()
     expect(container).toHaveTextContent("✅ Aman (skala 5/5)");
     expect(container).toHaveTextContent("Kertas hijau");
     expect(container).toHaveTextContent("tidak layak, sisa waktu: —");
-    expect(container).toHaveTextContent("🟢");
+    expect(container).toHaveTextContent("🟡");
   });
 });
 
