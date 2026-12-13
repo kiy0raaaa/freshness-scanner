@@ -6,7 +6,6 @@ import { SCALE_GUIDE } from "../constants/scale";
 
 const SLIDE_INTERVAL = 4000;
 const CATALOG_INTERVAL = 3000;
-const CATALOG_PHOTOS = Array.from({ length: 7 }, (_, i) => i + 1);
 
 const GUIDE_STEPS = [
   {
@@ -63,7 +62,16 @@ export default function HomePage({ hidden = false }) {
 
   return (
     <section id="home" hidden={hidden}>
-      <div className="hero cut">
+      <div className={`hero cut${catalogIndex < 7 ? " has-catalog" : ""}`}>
+        {catalogIndex < 7 && (
+          <div className="hero-catalog" key={`${dark ? "dark" : "light"}-${catalogIndex}`}>
+            <img
+              src={`/catalog/${dark ? "dark" : "light"}/${dark ? "dark" : "light"}-catalog-${String(catalogIndex + 1).padStart(2, "0")}.jpg`}
+              alt={`Foto katalog produk ${catalogIndex + 1}`}
+            />
+            <span>Inspirasi katalog · {catalogIndex + 1}/7</span>
+          </div>
+        )}
         <div className="track" id="track" style={{ transform: `translateX(-${index * 100}%)` }}>
           {SCALE_GUIDE.map((s) => (
             <div key={s.skala} className="slide">
@@ -90,17 +98,6 @@ export default function HomePage({ hidden = false }) {
       </div>
 
       <h2>Spektrum skala kesegaran</h2>
-      <div className="catalog-loop" aria-live="polite">
-        {catalogIndex < 7 ? (
-          <figure className="catalog-photo cut" key={`${dark ? "dark" : "light"}-${catalogIndex}`}>
-            <img
-              src={`/catalog/${dark ? "dark" : "light"}/${dark ? "dark" : "light"}-catalog-${String(catalogIndex + 1).padStart(2, "0")}.jpg`}
-              alt={`Foto katalog produk ${catalogIndex + 1}`}
-              loading="eager"
-            />
-            <figcaption>Inspirasi katalog · {catalogIndex + 1}/7</figcaption>
-          </figure>
-        ) : (
       <div className="row" id="row">
         {SCALE_GUIDE.map((s) => (
           <div key={s.skala} className="poster cut">
@@ -110,8 +107,6 @@ export default function HomePage({ hidden = false }) {
             </span>
           </div>
         ))}
-      </div>
-        )}
       </div>
 
       <h2>Cara memakai kertas indikator</h2>
