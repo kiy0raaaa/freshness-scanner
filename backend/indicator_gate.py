@@ -135,6 +135,12 @@ def unwrap_hue(h_deg: float) -> float:
     return h_deg + 360.0 if h_deg < 45.0 else h_deg
 
 
+def circular_hue_distance(h1: float, h2: float) -> float:
+    """Jarak sudut hue melingkar terkecil [0, 180] derajat."""
+    d = abs((h1 - h2) % 360.0)
+    return min(d, 360.0 - d)
+
+
 def clamp(value: float, low: float = 0.0, high: float = 1.0) -> float:
     return max(low, min(high, value))
 
@@ -144,7 +150,7 @@ def color_name(h_deg: float, chroma: float) -> str:
     if chroma < 10.0:
         return "abu-abu"
     h = h_deg % 360.0
-    if h < 15.0 or h >= 340.0:
+    if h < 15.0 or h >= 352.0:
         return "merah muda"
     if h < 45.0:
         return "merah"
@@ -160,7 +166,7 @@ def color_name(h_deg: float, chroma: float) -> str:
         return "hijau-kebiruan"
     if h < 295.0:
         return "biru"
-    if h < 340.0:
+    if h < 352.0:
         return "ungu"
     return "merah muda"
 
@@ -230,8 +236,15 @@ class IndicatorGate:
         except Exception:  # pragma: no cover - bergantung berkas OpenCV
             return None
 
-    # -- klasifikasi (§5.1) ---------------------------------------------------
+    # -- klasifikasi (§5.1, penuh 360 derajat hue) ----------------------------
     def classify(self, u: float) -> Tuple[int, int]:
+        if len(self.order) >= 2 and (u < self.bounds[0] or u >= self.bounds[-1]):
+            h_deg = u % 360.0
+            h_low = float(self.classes[self.order[0]].get("h_deg", self.uladder[0] % 360.0))
+            h_high = float(self.classes[self.order[-1]].get("h_deg", self.uladder[-1] % 360.0))
+            if circular_hue_distance(h_deg, h_high) <= circular_hue_distance(h_deg, h_low):
+                return self.order[-1], len(self.order) - 1
+            return self.order[0], 0
         idx = bisect.bisect_right(self.bounds, u)
         idx = max(0, min(idx, len(self.order) - 1))
         return self.order[idx], idx
@@ -251,7 +264,21 @@ class IndicatorGate:
         return float(pts[-1][0])
 
     def _margin(self, u: float, idx: int) -> float:
-        """Jarak u ke batas kelas terdekat dibagi setengah lebar kelas (§5.1)."""
+        """Jarak u ke batas kelas terdekat dibagi setengah lebar kelas (melingkar 360 deg)."""
+        if len(self.order) >= 2 and (idx == 0 or idx == len(self.order) - 1):
+            h_deg = u % 360.0
+            h_low = float(self.classes[self.order[0]].get("h_deg", self.uladder[0] % 360.0))
+            h_high = float(self.classes[self.order[-1]].get("h_deg", self.uladder[-1] % 360.0))
+            wrap_mid = ((h_low + h_high) / 2.0) % 360.0
+            if idx == 0:
+                d_inner = circular_hue_distance(h_deg, self.bounds[0] % 360.0)
+                d_outer = circular_hue_distance(h_deg, wrap_mid)
+                half = max(1e-6, circular_hue_distance(self.bounds[0] % 360.0, wrap_mid) / 2.0)
+                return min(d_inner, d_outer) / half
+            d_inner = circular_hue_distance(h_deg, self.bounds[-1] % 360.0)
+            d_outer = circular_hue_distance(h_deg, wrap_mid)
+            half = max(1e-6, circular_hue_distance(self.bounds[-1] % 360.0, wrap_mid) / 2.0)
+            return min(d_inner, d_outer) / half
         low, high = self.ext_bounds[idx], self.ext_bounds[idx + 1]
         half = max(1e-6, (high - low) / 2.0)
         return min(u - low, high - u) / half
@@ -510,8 +537,8 @@ class IndicatorGate:
         if std_ab > th["max_std_ab"]:
             return self._reject("not_uniform", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
 
-        # 5. Veto kulit (hanya bila C* < 40 agar kuning pudar tidak ditolak) + veto wajah penuh
-        if med_C < 40.0:
+        # 5. Veto kulit (hanya bila C* < 40 dan b* > -2 agar ungu/magenta tidak tertolak) + veto wajah penuh
+        if med_C < 40.0 and med_b > -2.0:
             ycrcb = cv2.cvtColor(roi_u8, cv2.COLOR_BGR2YCrCb)
             cr, cb = ycrcb[..., 1], ycrcb[..., 2]
             skin = ((cr >= SKIN_CR[0]) & (cr <= SKIN_CR[1]) & (cb >= SKIN_CB[0]) & (cb <= SKIN_CB[1]))
@@ -520,26 +547,23 @@ class IndicatorGate:
         if self._face_overlaps(face_img, face_paper_box):
             return self._reject("face", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
 
-        # 6. Di dalam tangga? --------------------------------------------------
+        # 6. Di dalam domain warna (semua 360 deg hue, tetap tolak akromatik/hitam)
         h_deg = lab_hue(med_a, med_b)
         u = unwrap_hue(h_deg)
         skala, idx = self.classify(u)
         proto = self.classes[skala]
-        c_floor = float(proto.get("c_floor", th["c_min"]))
-        hue_lo = proto.get("hue_lo")
-        hue_hi = proto.get("hue_hi")
         dab = math.hypot(med_a - float(proto["a"]), med_b - float(proto["b"]))
-        if (
-            med_C < max(th["c_min"], c_floor)
-            or dab > th["dab_max"]
-            or (hue_lo is not None and u < float(hue_lo))
-            or (hue_hi is not None and u > float(hue_hi))
-        ):
+        if med_C < th["c_min"] or dab > th["dab_max"]:
             return self._reject("out_of_palette", L=med_L, glare=glare, wb_ok=wb_ok, paper_box=box_norm)
 
         # 7. Keyakinan + klasifikasi akhir -------------------------------------
         index = self.index_continuous(u)
-        conf = clamp(1.0 - dab / th["dab_max"]) * clamp(self._margin(u, idx) / 0.5)
+        proto_h = float(proto.get("h_deg", proto["u"] % 360.0))
+        hue_dist = circular_hue_distance(h_deg, proto_h)
+        dab_conf = clamp(1.0 - dab / th["dab_max"])
+        hue_conf = 0.5 * clamp(1.0 - hue_dist / 90.0)
+        margin_factor = 0.25 + 0.75 * clamp(self._margin(u, idx) / 0.5)
+        conf = max(dab_conf, hue_conf) * margin_factor
         if not wb_ok:
             conf *= th["wb_conf_penalty"]
         if conf < th["conf_min"]:

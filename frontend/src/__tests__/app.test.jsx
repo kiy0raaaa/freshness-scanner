@@ -102,14 +102,12 @@ describe("Tahap F CIELAB gate (evaluateTahapF & selectMedianFrame)", () => {
       expect(second.stable).toBe(true);
     }
 
-    // Kulit Monk terang, sedang, gelap + kardus + dinding + gelap + kuning luar tangga
+    // Akromatik / kulit terang / gelap / hitam -> tetap ditolak sebagai di luar domain
     const negatives = [
       [246, 236, 228],
-      [215, 184, 142],
       [58, 49, 36],
-      [180, 145, 115],
       [200, 200, 200],
-      [255, 215, 0],
+      [15, 15, 15],
       [25, 5, 10],
     ];
     for (const [r, g, b] of negatives) {

@@ -161,7 +161,7 @@ def test_negative_monk_skin_all_tones_and_lighting(gate):
         ("dinding_krem", (205, 222, 232)),
         ("kertas_putih", (245, 245, 245)),
         ("coklat_luar_tangga", (45, 75, 115)),
-        ("objek_jingga_luar_tangga", (20, 120, 245)),
+        ("kertas_hitam", (18, 18, 18)),
     ],
 )
 def test_negative_common_objects_rejected(gate, name, bgr):
@@ -272,3 +272,34 @@ def test_real_fixtures_when_present(gate):
                 assert img is not None, f"Gagal baca fixture positif {fname}"
                 res = gate.analyze(img)
                 assert res["accepted"] is True, f"Fixture positif {fname} ditolak: {res}"
+
+
+def test_negative_black_paper_rejected(gate):
+    """Kertas hitam (L* < L_min, C* < c_min) tetap dianggap di luar domain."""
+    frame = _make_paper_frame((18, 18, 18), bg_bgr=(220, 220, 220), noise_seed=77)
+    res = gate.analyze(frame)
+    assert res["accepted"] is False
+    assert "skala" not in res
+
+
+def test_positive_semitransparent_magenta_purple_uneven_hue_as_ungu(gate):
+    """Kertas ungu-magenta sedikit transparan dengan hue tidak merata tetap terdeteksi sebagai ungu (skala 4)."""
+    frame = _make_paper_frame((118, 89, 137), bg_bgr=(205, 200, 195), noise_seed=42)
+    # Tambahkan variasi hue/tekstur lokal di area kertas seperti efek transparan
+    rng = np.random.default_rng(42)
+    patch = frame[96:224, 96:224].astype(np.int16)
+    patch[..., 0] += rng.integers(-12, 13, size=(128, 128))
+    patch[..., 2] += rng.integers(-12, 13, size=(128, 128))
+    frame[96:224, 96:224] = np.clip(patch, 0, 255).astype(np.uint8)
+    res = gate.analyze(frame)
+    assert res["accepted"] is True, f"Kertas ungu-magenta ditolak: {res}"
+    assert res["skala"] == 4
+    assert res["color"]["name"] == "ungu"
+
+
+def test_positive_full_360_hue_nearest_key(gate):
+    """Hue di seluruh 360 derajat (mis. merah-jingga h~47 deg) diterima dan dipetakan ke kunci terdekat."""
+    frame = _make_paper_frame((55, 95, 205), bg_bgr=(215, 215, 215), noise_seed=19)
+    res = gate.analyze(frame)
+    assert res["accepted"] is True, f"Hue di luar jendela lama ditolak: {res}"
+    assert res["skala"] == 5

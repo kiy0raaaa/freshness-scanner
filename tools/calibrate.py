@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 # ---------------------------------------------------------------------------
 DEFAULT_CSV = "backend/data/dataset_gabungan_ayam_sapi_cumi_ikan_udang_final.csv"
 DEFAULT_OUT = "backend/calibration.json"
-DEFAULT_SCALE_MAP = "Segar=5,Mulai Menurun=3,Basi=1"
+DEFAULT_SCALE_MAP = "Segar=5,Cukup Segar=4,Mulai Menurun=3,Basi=1"
 
 # Ambang struktur gerbang (dipakai Fase 2). Nilai awal dari prototipe yang sudah diuji.
 DEFAULT_SKIN_MAX = 0.10          # rasio piksel kulit YCrCb di ROI
@@ -58,18 +58,18 @@ FALLBACK_LADDER_GREEN = {5: 369.4, 4: 313.1, 3: 275.2, 2: 182.3, 1: 140.4}
 FALLBACK_LADDER = FALLBACK_LADDER_YELLOW
 
 LITERATURE_WINDOWS_YELLOW = {
-    5: {"hue_lo": 341.0, "hue_hi": 394.0, "c_floor": 35.0},
-    4: {"hue_lo": 294.0, "hue_hi": 341.0, "c_floor": 18.0},
-    3: {"hue_lo": 229.0, "hue_hi": 294.0, "c_floor": 18.0},
-    2: {"hue_lo": 125.0, "hue_hi": 229.0, "c_floor": 18.0},
-    1: {"hue_lo": 92.0, "hue_hi": 125.0, "c_floor": 40.0},
+    5: {"hue_lo": 352.0, "hue_hi": 405.0, "c_floor": 10.0},
+    4: {"hue_lo": 294.0, "hue_hi": 352.0, "c_floor": 10.0},
+    3: {"hue_lo": 229.0, "hue_hi": 294.0, "c_floor": 10.0},
+    2: {"hue_lo": 125.0, "hue_hi": 229.0, "c_floor": 10.0},
+    1: {"hue_lo": 45.0, "hue_hi": 125.0, "c_floor": 10.0},
 }
 LITERATURE_WINDOWS_GREEN = {
-    5: {"hue_lo": 341.0, "hue_hi": 394.0, "c_floor": 35.0},
-    4: {"hue_lo": 294.0, "hue_hi": 341.0, "c_floor": 18.0},
-    3: {"hue_lo": 229.0, "hue_hi": 294.0, "c_floor": 18.0},
-    2: {"hue_lo": 165.0, "hue_hi": 229.0, "c_floor": 18.0},
-    1: {"hue_lo": 125.0, "hue_hi": 165.0, "c_floor": 18.0},
+    5: {"hue_lo": 352.0, "hue_hi": 405.0, "c_floor": 10.0},
+    4: {"hue_lo": 294.0, "hue_hi": 352.0, "c_floor": 10.0},
+    3: {"hue_lo": 229.0, "hue_hi": 294.0, "c_floor": 10.0},
+    2: {"hue_lo": 165.0, "hue_hi": 229.0, "c_floor": 10.0},
+    1: {"hue_lo": 45.0, "hue_hi": 165.0, "c_floor": 10.0},
 }
 
 # Palet indikator terdokumentasi repo:
@@ -224,12 +224,15 @@ def build_literature_classes(ladder_end="yellow"):
 
 
 def literature_bounds(ladder=None):
-    """Batas kelas = titik tengah tangga u literatur (skala menaik seiring u)."""
+    """Batas kelas = titik tengah tangga u literatur (dengan batas ungu-magenta 4|5 = 352.0)."""
     lad = ladder or FALLBACK_LADDER_YELLOW
     order = sorted(lad)
     us = [lad[k] for k in order]
-    return {f"{order[i]}|{order[i + 1]}": round((us[i] + us[i + 1]) / 2.0, 2)
-            for i in range(len(order) - 1)}
+    bounds = {f"{order[i]}|{order[i + 1]}": round((us[i] + us[i + 1]) / 2.0, 2)
+              for i in range(len(order) - 1)}
+    if "4|5" in bounds:
+        bounds["4|5"] = 352.0
+    return bounds
 
 
 def hsv_hue_deg(r8, g8, b8):

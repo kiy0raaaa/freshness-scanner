@@ -1,12 +1,13 @@
 {
   "version": "2026-12-13",
-  "created_at": "2026-12-13T10:31:29+00:00",
+  "created_at": "2026-12-13T10:45:30+00:00",
   "source": "default-literature",
   "ladder_source": "literature",
   "ladder_end": "yellow",
   "class_column": "label_kesegaran",
   "scale_map": {
     "Segar": 5,
+    "Cukup Segar": 4,
     "Mulai Menurun": 3,
     "Basi": 1
   },
@@ -22,7 +23,7 @@
     "1|2": 124.2,
     "2|3": 207.8,
     "3|4": 294.15,
-    "4|5": 341.25
+    "4|5": 352.0
   },
   "classes": {
     "5": {
@@ -40,9 +41,9 @@
       "C": 71.74,
       "h_deg": 9.39,
       "u": 369.39,
-      "hue_lo": 341.0,
-      "hue_hi": 394.0,
-      "c_floor": 35.0,
+      "hue_lo": 352.0,
+      "hue_hi": 405.0,
+      "c_floor": 10.0,
       "n": 0,
       "source": "default-literature"
     },
@@ -62,8 +63,8 @@
       "h_deg": 313.05,
       "u": 313.05,
       "hue_lo": 294.0,
-      "hue_hi": 341.0,
-      "c_floor": 18.0,
+      "hue_hi": 352.0,
+      "c_floor": 10.0,
       "n": 0,
       "source": "default-literature"
     },
@@ -84,7 +85,7 @@
       "u": 275.19,
       "hue_lo": 229.0,
       "hue_hi": 294.0,
-      "c_floor": 18.0,
+      "c_floor": 10.0,
       "n": 0,
       "source": "default-literature"
     },
@@ -105,7 +106,7 @@
       "u": 140.63,
       "hue_lo": 125.0,
       "hue_hi": 229.0,
-      "c_floor": 18.0,
+      "c_floor": 10.0,
       "n": 0,
       "source": "default-literature"
     },
@@ -124,9 +125,9 @@
       "C": 72.01,
       "h_deg": 107.11,
       "u": 107.11,
-      "hue_lo": 92.0,
+      "hue_lo": 45.0,
       "hue_hi": 125.0,
-      "c_floor": 40.0,
+      "c_floor": 10.0,
       "n": 0,
       "source": "default-literature"
     }
@@ -150,25 +151,34 @@
     "wb_conf_penalty": 0.8
   },
   "validation": {
-    "n_samples": 2753,
-    "accuracy_bounds": 0.9157,
-    "loo_accuracy": 0.8961,
-    "loo_accuracy_pm1": 0.9738,
+    "n_samples": 2774,
+    "accuracy_bounds": 0.8846,
+    "loo_accuracy": 0.717,
+    "loo_accuracy_pm1": 0.9099,
     "confusion": {
       "1": {
         "1": 852,
         "3": 1,
-        "5": 2
+        "4": 1,
+        "5": 1
       },
       "3": {
         "1": 32,
         "3": 613,
-        "5": 101
+        "4": 3,
+        "5": 98
+      },
+      "4": {
+        "1": 0,
+        "3": 0,
+        "4": 11,
+        "5": 10
       },
       "5": {
         "1": 70,
         "3": 80,
-        "5": 1002
+        "4": 489,
+        "5": 513
       }
     },
     "adjacent_deltaE": [
@@ -195,11 +205,23 @@
         ],
         "dE_ab": 24.52,
         "terpisah": true
+      },
+      {
+        "antara": [
+          "Segar",
+          "Cukup Segar"
+        ],
+        "skala": [
+          5,
+          4
+        ],
+        "dE_ab": 11.98,
+        "terpisah": false
       }
     ]
   },
   "csv_observed": {
-    "n_samples": 2753,
+    "n_samples": 2774,
     "classes": {
       "Segar": {
         "skala": 5,
@@ -214,6 +236,20 @@
         "C_p5": 4.57,
         "iqr_a": 17.21,
         "iqr_b": 12.23
+      },
+      "Cukup Segar": {
+        "skala": 4,
+        "n": 21,
+        "n_real": 0,
+        "L": 32.91,
+        "a": 28.79,
+        "b": -6.25,
+        "C": 29.46,
+        "h_deg": 347.75,
+        "u": 347.75,
+        "C_p5": 15.3,
+        "iqr_a": 4.66,
+        "iqr_b": 3.78
       },
       "Mulai Menurun": {
         "skala": 3,
@@ -247,32 +283,43 @@
     "ladder": {
       "1": 109.13,
       "3": 232.48,
+      "4": 347.75,
       "5": 344.4
     },
     "boundaries": {
       "1|3": 163.81,
-      "3|5": 302.44
+      "3|4": 319.12,
+      "4|5": 320.12
     },
     "c_min_formula": 8.0,
     "dab_max_formula": 36.3,
-    "accuracy_bounds": 0.9157,
-    "loo_accuracy": 0.8961,
-    "loo_accuracy_pm1": 0.9738,
+    "accuracy_bounds": 0.8846,
+    "loo_accuracy": 0.717,
+    "loo_accuracy_pm1": 0.9099,
     "confusion": {
       "1": {
         "1": 852,
         "3": 1,
-        "5": 2
+        "4": 1,
+        "5": 1
       },
       "3": {
         "1": 32,
         "3": 613,
-        "5": 101
+        "4": 3,
+        "5": 98
+      },
+      "4": {
+        "1": 0,
+        "3": 0,
+        "4": 11,
+        "5": 10
       },
       "5": {
         "1": 70,
         "3": 80,
-        "5": 1002
+        "4": 489,
+        "5": 513
       }
     },
     "adjacent_deltaE": [
@@ -299,14 +346,27 @@
         ],
         "dE_ab": 24.52,
         "terpisah": true
+      },
+      {
+        "antara": [
+          "Segar",
+          "Cukup Segar"
+        ],
+        "skala": [
+          5,
+          4
+        ],
+        "dE_ab": 11.98,
+        "terpisah": false
       }
     ],
     "inconsistencies": [
-      "jarak antar kelas skala 3-5 (dE_ab=24.52) < dab_max 36.3: kelas saling tumpang tindih"
+      "jarak antar kelas skala 3-5 (dE_ab=24.52) < dab_max 36.3: kelas saling tumpang tindih",
+      "jarak antar kelas skala 5-4 (dE_ab=11.98) < dab_max 36.3: kelas saling tumpang tindih"
     ]
   },
   "isotonic_tvbn": {
-    "n": 3265,
+    "n": 3295,
     "points": [
       [
         46.4,
@@ -334,7 +394,7 @@
       ],
       [
         72.2,
-        24.74
+        24.62
       ]
     ]
   },
@@ -350,21 +410,24 @@
     "Basi": {
       "4": 0.0,
       "25": 0.0
+    },
+    "Cukup Segar": {
+      "4": 72.0
     }
   },
   "flags": {
     "missing_classes": [
-      2,
-      4
+      2
     ],
     "low_sample_classes": [],
     "buffer_rows_excluded": 580,
     "csv_max_chroma": 29.58,
     "freshness_palette_changed": true,
     "blur_var_min_source": "assumed-default",
-    "adjacent_classes_similar": false,
+    "adjacent_classes_similar": true,
     "inconsistencies": [
-      "jarak antar kelas skala 3-5 (dE_ab=24.52) < dab_max 36.3: kelas saling tumpang tindih"
+      "jarak antar kelas skala 3-5 (dE_ab=24.52) < dab_max 36.3: kelas saling tumpang tindih",
+      "jarak antar kelas skala 5-4 (dE_ab=11.98) < dab_max 36.3: kelas saling tumpang tindih"
     ]
   }
 }
