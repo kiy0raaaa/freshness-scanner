@@ -218,11 +218,12 @@ export default function CameraCapture({
           BarcodeFormat.CODE_39,
           BarcodeFormat.QR_CODE,
         ]);
+        hints.set(DecodeHintType.TRY_HARDER, true);
         barcodeReaderRef.current = new BrowserMultiFormatReader(hints);
       }
 
       try {
-        const barcodeFrame = captureVideoFrame(video, { maxDim: 800 });
+        const barcodeFrame = captureVideoFrame(video, { maxDim: 1280 });
         const res = barcodeReaderRef.current.decodeFromCanvas(barcodeFrame.canvas);
         const code = res?.getText?.()?.trim();
         if (code) {
