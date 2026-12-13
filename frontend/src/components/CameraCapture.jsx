@@ -52,6 +52,7 @@ export default function CameraCapture({
   const barcodeReaderRef = useRef(null);
   const lastBarcodeRef = useRef(null);
   const barcodeSeenAtRef = useRef(0);
+  const lastBarcodeAttemptRef = useRef(0);
   const lastAlertAtRef = useRef(0);
   const [colorScanEnabled, setColorScanEnabled] = useState(false);
 
@@ -209,26 +210,29 @@ export default function CameraCapture({
       const video = videoRef.current;
       if (!video || !video.videoWidth) return;
 
-      // 1. Scan barcode dulu: scan warna hanya aktif (true) jika barcode terdeteksi
-      if (!barcodeReaderRef.current) {
-        const hints = new Map();
-        hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-          BarcodeFormat.CODE_128,
-          BarcodeFormat.EAN_13,
-          BarcodeFormat.EAN_8,
-          BarcodeFormat.CODE_39,
-          BarcodeFormat.QR_CODE,
-        ]);
-        hints.set(DecodeHintType.TRY_HARDER, true);
-        barcodeReaderRef.current = new BrowserMultiFormatReader(hints);
-      }
+      // 1. Baca barcode berkala (setiap ~600ms) tanpa memblokir atau membebani loop scan warna
+      if (now - lastBarcodeAttemptRef.current >= 600) {
+        lastBarcodeAttemptRef.current = now;
+        if (!barcodeReaderRef.current) {
+          const hints = new Map();
+          hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+            BarcodeFormat.CODE_128,
+            BarcodeFormat.EAN_13,
+            BarcodeFormat.EAN_8,
+            BarcodeFormat.CODE_39,
+            BarcodeFormat.QR_CODE,
+          ]);
+          hints.set(DecodeHintType.TRY_HARDER, true);
+          barcodeReaderRef.current = new BrowserMultiFormatReader(hints);
+        }
 
-      const barcodeFrame = captureVideoFrame(video, { maxDim: 1280 });
-      const code = decodeBarcodeFromCanvas(barcodeFrame.canvas, barcodeReaderRef.current);
-      if (code) {
-        lastBarcodeRef.current = code;
-        barcodeSeenAtRef.current = now;
-        setColorScanEnabled(true);
+        const barcodeFrame = captureVideoFrame(video, { maxDim: 1280 });
+        const code = decodeBarcodeFromCanvas(barcodeFrame.canvas, barcodeReaderRef.current);
+        if (code) {
+          lastBarcodeRef.current = code;
+          barcodeSeenAtRef.current = now;
+          setColorScanEnabled(true);
+        }
       }
 
       const crop = computeViewfinderCrop();
@@ -289,15 +293,8 @@ export default function CameraCapture({
 
       // Lolos warna & keseragaman: kumpulkan frame stabil berturut-turut
       const captured = captureVideoFrame(video);
-      const vw = video.videoWidth || captured.width || 1;
-      const vh = video.videoHeight || captured.height || 1;
-      const cropNorm = {
-        x: Math.max(0, Math.min(1, crop.x / vw)),
-        y: Math.max(0, Math.min(1, crop.y / vh)),
-        w: Math.max(0.01, Math.min(1, crop.w / vw)),
-        h: Math.max(0.01, Math.min(1, crop.h / vh)),
-      };
-      const frameWithCrop = { ...captured, crop: cropNorm };
+      // computeViewfinderCrop() sudah mengembalikan koordinat ternormalisasi (0..1)
+      const frameWithCrop = { ...captured, crop };
       if (stableFramesRef.current.length === 0 || !gate.stable) {
         stableFramesRef.current = [{ centerAb: gate.centerAb, frame: frameWithCrop }];
         setScanningLine(true);

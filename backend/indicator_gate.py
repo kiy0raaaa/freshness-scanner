@@ -491,7 +491,9 @@ class IndicatorGate:
             ry1 = max(ry0 + 1, min(H, int(round((cy + ch_n) * H))))
             v8_model = get_v8_model()
             if v8_model is not None:
-                patch_res = analyze_patches(img[ry0:ry1, rx0:rx1], v8_model, t0=t0)
+                patch_res = analyze_patches(
+                    img[ry0:ry1, rx0:rx1], v8_model, t0=t0, is_explicit_crop=True
+                )
                 patch_res["paper_box"] = {
                     "x": round(cx, 4),
                     "y": round(cy, 4),
@@ -826,17 +828,25 @@ def _rgb_to_hsv_norm(rgb: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarra
     return h, s, cmax
 
 
-def analyze_patches(img_bgr: np.ndarray, v8_model: V8DomainModel, t0: Optional[float] = None) -> dict:
+def analyze_patches(
+    img_bgr: np.ndarray,
+    v8_model: V8DomainModel,
+    t0: Optional[float] = None,
+    is_explicit_crop: bool = False,
+) -> dict:
     """Analisis multi-patch 24x24 dengan filter kilap, barcode gelap, dan latar kayu/tutup."""
     if t0 is None:
         t0 = time.perf_counter()
     H, W = img_bgr.shape[:2]
-    # Ambil grid patch 24x24 di area tengah-atas/tengah frame (tidak bergantung posisi barcode)
     ps = min(PATCH_SIZE_PX, H, W)
-    y0 = max(0, int(H * 0.20))
-    y1 = min(H, int(H * 0.75))
-    x0 = max(0, int(W * 0.15))
-    x1 = min(W, int(W * 0.85))
+    if is_explicit_crop:
+        y0, y1, x0, x1 = 0, H, 0, W
+    else:
+        # Ambil grid patch 24x24 di area tengah frame (tidak bergantung posisi barcode)
+        y0 = max(0, int(H * 0.20))
+        y1 = min(H, int(H * 0.75))
+        x0 = max(0, int(W * 0.15))
+        x1 = min(W, int(W * 0.85))
     if y1 - y0 < ps:
         y0, y1 = 0, H
     if x1 - x0 < ps:
