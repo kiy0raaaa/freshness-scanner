@@ -8,6 +8,8 @@ Dokumentasi interaktif otomatis: http://localhost:8000/docs
 """
 
 from contextlib import asynccontextmanager
+from datetime import date
+import json
 import logging
 import os
 from typing import Optional
@@ -31,6 +33,9 @@ logging.basicConfig(level=logging.INFO)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CALIBRATION_PATH = os.getenv(
     "CALIBRATION_PATH", os.path.join(BASE_DIR, "calibration.json")
+)
+BATCHES_PATH = os.getenv(
+    "BATCHES_PATH", os.path.join(BASE_DIR, "batches.json")
 )
 MAX_FILE_SIZE = 10 * 1024 * 1024  # batas upload 10 MB
 ALLOWED_TYPES = {"image/jpeg", "image/jpg", "image/png"}
@@ -211,3 +216,59 @@ async def scan(
         raise HTTPException(status_code=500, detail="Terjadi kesalahan saat memproses gambar.")
 
     return {"success": True, "data": data}
+
+
+def _load_batches() -> dict:
+    if not os.path.exists(BATCHES_PATH):
+        return {}
+    with open(BATCHES_PATH, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+@app.get("/api/barcode/{code}")
+async def lookup_barcode(code: str):
+    """Mencari kode batch Code 128 di batches.json dan menghitung sisa waktu kedaluwarsa."""
+    normalized = code.strip().upper()
+    batches = _load_batches()
+    item = batches.get(normalized)
+    if not item:
+        return {"success": True, "data": {"found": False, "code": normalized}}
+
+    exp_str = item["expires_at"]
+    exp_date = date.fromisoformat(exp_str)
+    days_left = (exp_date - date.today()).days
+
+    if days_left < 0:
+        skala = 1
+        label = "Kedaluwarsa"
+        sisa_waktu = f"Lewat {abs(days_left)} hari"
+    elif days_left == 0:
+        skala = 2
+        label = "Hari terakhir"
+        sisa_waktu = "Hari ini (< 24 jam)"
+    elif days_left == 1:
+        skala = 3
+        label = "Segera olah"
+        sisa_waktu = "1 hari"
+    elif days_left == 2:
+        skala = 4
+        label = "Cukup Segar"
+        sisa_waktu = "2 hari"
+    else:
+        skala = 5
+        label = "Segar"
+        sisa_waktu = f"{days_left} hari"
+
+    return {
+        "success": True,
+        "data": {
+            "found": True,
+            "code": normalized,
+            "name": item["name"],
+            "expires_at": exp_str,
+            "days_left": days_left,
+            "skala": skala,
+            "label": label,
+            "sisa_waktu": sisa_waktu,
+        },
+    }

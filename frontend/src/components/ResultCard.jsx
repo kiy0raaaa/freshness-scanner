@@ -21,6 +21,25 @@ export default function ResultCard({ data, calibration }) {
     );
   }
 
+  if (data.isBarcode) {
+    const safety = `${safetyOf(data.skala)} (Exp: ${data.expires_at})`;
+    return (
+      <div>
+        <small>Data kemasan (Barcode Code 128)</small>
+        <dl>
+          <dt>Nama</dt>
+          <dd>{`${data.name} (${data.code})`}</dd>
+
+          <dt>Keamanan</dt>
+          <dd>{safety}</dd>
+
+          <dt>Sisa waktu</dt>
+          <dd>{data.sisa_waktu}</dd>
+        </dl>
+      </div>
+    );
+  }
+
   const colorName = data.color?.name ? `Kertas ${data.color.name}` : "Kertas indikator";
   const safety = `${safetyOf(data.skala)} (skala ${data.skala}/5)`;
   const sisaWaktu = sisaWaktuOf(data.skala, calibration);

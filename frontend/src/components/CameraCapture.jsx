@@ -2,6 +2,8 @@
 // Viewfinder kamera belakang otomatis tanpa tombol sentuh (§2.3, §2.4, §5.2 Tahap F).
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BrowserMultiFormatReader } from "@zxing/browser";
+import { BarcodeFormat, DecodeHintType } from "@zxing/library";
 import {
   captureVideoFrame,
   evaluateTahapF,
@@ -21,6 +23,7 @@ export default function CameraCapture({
   serverStatus = "checking",
   lastFeedback = null,
   onTriggerScan,
+  onTriggerBarcode,
 }) {
   const containerRef = useRef(null);
   const viewfinderRef = useRef(null);
@@ -35,13 +38,16 @@ export default function CameraCapture({
     typeof document !== "undefined" ? !document.hidden : true
   );
 
-  // State re-arm & stabilitas 5 frame (§5.2 Tahap F)
+  // State re-arm & stabilitas frame (§5.2 Tahap F) + deduplikasi barcode Code 128
   const armedRef = useRef(true);
   const lastSavedIndexRef = useRef(null);
   const missingSinceRef = useRef(null);
   const prevCenterRef = useRef(null);
   const stableFramesRef = useRef([]);
   const cooldownUntilRef = useRef(0);
+  const barcodeReaderRef = useRef(null);
+  const lastBarcodeRef = useRef(null);
+  const barcodeMissingSinceRef = useRef(null);
 
   useEffect(() => {
     const onVis = () => setPageVisible(!document.hidden);
@@ -194,6 +200,42 @@ export default function CameraCapture({
       const video = videoRef.current;
       if (!video || !video.videoWidth) return;
 
+      // Deteksi barcode Code 128 via ZXing (otomatis & deduplikasi kode yang sama)
+      if (onTriggerBarcode) {
+        if (!barcodeReaderRef.current) {
+          const hints = new Map();
+          hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]);
+          barcodeReaderRef.current = new BrowserMultiFormatReader(hints);
+        }
+        try {
+          const barcodeFrame = captureVideoFrame(video, { maxDim: 800 });
+          const res = barcodeReaderRef.current.decodeFromCanvas(barcodeFrame.canvas);
+          const code = res?.getText?.()?.trim();
+          if (code) {
+            barcodeMissingSinceRef.current = null;
+            if (code !== lastBarcodeRef.current) {
+              lastBarcodeRef.current = code;
+              stableFramesRef.current = [];
+              setScanningLine(true);
+              setStatusText(`Barcode ${code} terdeteksi…`);
+              onTriggerBarcode(code, barcodeFrame);
+              return;
+            }
+            // Kode yang sama masih di depan kamera -> abaikan agar tidak tercatat berulang
+            return;
+          }
+        } catch {
+          // Tidak ada barcode di frame ini; lanjutkan ke deteksi warna atau re-arm barcode
+        }
+        if (lastBarcodeRef.current !== null) {
+          if (barcodeMissingSinceRef.current === null) barcodeMissingSinceRef.current = now;
+          else if (now - barcodeMissingSinceRef.current >= Math.max(rearmMissingMs, 1200)) {
+            lastBarcodeRef.current = null;
+            barcodeMissingSinceRef.current = null;
+          }
+        }
+      }
+
       const crop = computeViewfinderCrop();
       const pixels = sampleVideoRegion(video, crop, sampleCanvas);
       const gate = evaluateTahapF(pixels, calibration, prevCenterRef.current);
@@ -265,7 +307,7 @@ export default function CameraCapture({
     }, 200);
 
     return () => clearInterval(timer);
-  }, [active, ready, loading, calibration, serverStatus, computeViewfinderCrop, onTriggerScan]);
+  }, [active, ready, loading, calibration, serverStatus, computeViewfinderCrop, onTriggerScan, onTriggerBarcode]);
 
   return (
     <>

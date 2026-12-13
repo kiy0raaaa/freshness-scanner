@@ -1,0 +1,18 @@
+{
+  "JB-SAPI-0012": {
+    "name": "Daging Sapi Segar (Batch #0012)",
+    "expires_at": "2026-12-16"
+  },
+  "JB-AYAM-0045": {
+    "name": "Dada Ayam Fillet (Batch #0045)",
+    "expires_at": "2026-12-14"
+  },
+  "JB-UDANG-0021": {
+    "name": "Udang Kupas Segar (Batch #0021)",
+    "expires_at": "2026-12-13"
+  },
+  "JB-IKAN-0008": {
+    "name": "Fillet Ikan Salmon (Batch #0008)",
+    "expires_at": "2026-12-10"
+  }
+}

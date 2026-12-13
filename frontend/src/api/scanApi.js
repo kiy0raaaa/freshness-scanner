@@ -3,7 +3,9 @@
 
 import axios from "axios";
 
-const DEFAULT_API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const DEFAULT_API_URL =
+  import.meta.env.VITE_API_URL ??
+  (import.meta.env.PROD ? "" : "http://localhost:8000");
 
 const api = axios.create({
   baseURL: DEFAULT_API_URL,
@@ -23,6 +25,12 @@ export async function checkHealth() {
 /** Ambil calibration.json aktif sebagai satu sumber kebenaran ambang & tangga warna. */
 export async function getCalibration() {
   const res = await api.get("/api/calibration", { timeout: 6000 });
+  return res.data.data;
+}
+
+/** Cari data batch berdasarkan kode barcode Code 128 di GET /api/barcode/{code}. */
+export async function lookupBarcode(code) {
+  const res = await api.get(`/api/barcode/${encodeURIComponent(code)}`, { timeout: 6000 });
   return res.data.data;
 }
 

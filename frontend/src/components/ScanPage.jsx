@@ -2,7 +2,7 @@
 // Halaman Scan janganBasi!: kamera belakang otomatis -> /api/scan -> #photo (192 px) + #result.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getErrorMessage, scanImage } from "../api/scanApi";
+import { getErrorMessage, lookupBarcode, scanImage } from "../api/scanApi";
 import { safetyOf, safetyShortOf, sisaWaktuOf } from "../constants/scale";
 import { canvasToJpegFile, makeThumbnailFromSource } from "../utils/imageQuality";
 import CameraCapture from "./CameraCapture";
@@ -108,6 +108,63 @@ export default function ScanPage({
     [calibration, onSaveHistory]
   );
 
+  const handleTriggerBarcode = useCallback(
+    async (code, frameObj) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      setLoading(true);
+      setLastScan(null);
+
+      try {
+        const data = await lookupBarcode(code);
+        if (!data?.found) {
+          setLastFeedback({
+            key: Date.now(),
+            accepted: false,
+            reason: "barcode_not_found",
+            message: `Kode ${code} tidak ditemukan`,
+          });
+          return;
+        }
+
+        const thumb = frameObj?.canvas ? makeThumbnailFromSource(frameObj.canvas, null, 192) : "";
+        const scanTime = new Date().toISOString();
+        const historyId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+        onSaveHistory?.({
+          id: historyId,
+          time: scanTime,
+          skala: data.skala,
+          label: data.label,
+          index: data.skala,
+          color: { name: data.name },
+          safety: safetyOf(data.skala),
+          safetyShort: safetyShortOf(data.skala),
+          sisaWaktu: data.sisa_waktu,
+          thumb,
+        });
+
+        setLastScan({ result: { ...data, isBarcode: true }, thumb });
+        setLastFeedback({
+          key: Date.now(),
+          accepted: true,
+          index: data.skala,
+        });
+      } catch (err) {
+        setLastFeedback({
+          key: Date.now(),
+          accepted: false,
+          reason: "server_error",
+          message: getErrorMessage(err),
+        });
+      } finally {
+        inFlightRef.current = false;
+        setLoading(false);
+      }
+    },
+    [onSaveHistory]
+  );
+
   return (
     <section id="scan" hidden={hidden}>
       <CameraCapture
@@ -117,6 +174,7 @@ export default function ScanPage({
         serverStatus={serverStatus}
         lastFeedback={lastFeedback}
         onTriggerScan={handleTriggerScan}
+        onTriggerBarcode={handleTriggerBarcode}
       />
 
       <div className="prev">
