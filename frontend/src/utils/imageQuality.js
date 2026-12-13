@@ -180,7 +180,8 @@ export function evaluateTahapF(pixels, calibration, prevCenterAb = null) {
   const shift = prevCenterAb
     ? Math.hypot(centerA - prevCenterAb.a, centerB - prevCenterAb.b)
     : 999;
-  const stable = passed && shift <= 6.0;
+  // Toleransi goyangan HP (24.0 unit a*b*) agar auto-capture tetap berjalan
+  const stable = passed && shift <= 24.0;
 
   let reason = null;
   if (!brightEnough) reason = "too_dark";

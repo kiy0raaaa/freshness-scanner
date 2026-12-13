@@ -370,32 +370,6 @@ export default function CameraCapture({
           </div>
         )}
       </div>
-      {ready ? (
-        <div className="mt-3 flex justify-center">
-          <button
-            type="button"
-            disabled={loading || serverStatus !== "ok"}
-            onClick={() => {
-              const video = videoRef.current;
-              if (!video || !video.videoWidth || loading) return;
-              const crop = computeViewfinderCrop();
-              const captured = captureVideoFrame(video);
-              const vw = video.videoWidth || captured.width || 1;
-              const vh = video.videoHeight || captured.height || 1;
-              const cropNorm = {
-                x: Math.max(0, Math.min(1, crop.x / vw)),
-                y: Math.max(0, Math.min(1, crop.y / vh)),
-                w: Math.max(0.01, Math.min(1, crop.w / vw)),
-                h: Math.max(0.01, Math.min(1, crop.h / vh)),
-              };
-              onTriggerScan({ ...captured, crop: cropNorm });
-            }}
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
-          >
-            {loading ? "Memindai…" : "Scan Sekarang"}
-          </button>
-        </div>
-      ) : null}
 
       <p id="status" role="status" data-color-scan={colorScanEnabled ? "true" : "false"}>
         {statusText}
