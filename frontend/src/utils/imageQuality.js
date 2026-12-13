@@ -107,8 +107,8 @@ export function evaluateTahapF(pixels, calibration, prevCenterAb = null) {
   }
 
   const th = calibration.thresholds;
-  // Di frontend viewfinder, user sudah mengarahkan kotak ke kertas; longgarkan cMin agar warna antosianin pucat tetap terdeteksi
-  const cMin = Math.min(Number(th.c_min), 10.0);
+  // Di frontend viewfinder, user sudah mengarahkan kotak ke kertas; longgarkan cMin ke 6.5 agar warna antosianin pucat di alas putih (C* 7-9.2) tetap terdeteksi
+  const cMin = Math.min(Number(th.c_min), 6.5);
   const maxStdAb = Number(th.max_std_ab);
   const lMin = Number(th.L_min);
 

@@ -37,9 +37,21 @@ export async function lookupBarcode(code) {
 }
 
 /** Kirim satu frame ke POST /api/scan untuk analisis gerbang CIELAB otoritatif. */
-export async function scanImage(file, { onProgress } = {}) {
+export async function scanImage(file, { onProgress, crop } = {}) {
   const formData = new FormData();
   formData.append("file", file);
+  if (
+    crop &&
+    typeof crop.x === "number" &&
+    typeof crop.y === "number" &&
+    typeof crop.w === "number" &&
+    typeof crop.h === "number"
+  ) {
+    formData.append("crop_x", String(crop.x));
+    formData.append("crop_y", String(crop.y));
+    formData.append("crop_w", String(crop.w));
+    formData.append("crop_h", String(crop.h));
+  }
   const response = await api.post("/api/scan", formData, {
     onUploadProgress: (e) => {
       if (onProgress && e.total) onProgress(Math.round((e.loaded * 100) / e.total));

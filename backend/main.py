@@ -196,10 +196,11 @@ async def scan(
         raise HTTPException(status_code=400, detail=str(exc))
 
     values = [crop_x, crop_y, crop_w, crop_h]
+    crop_tuple = None
     if any(v is not None for v in values):
         if any(v is None for v in values):
             raise HTTPException(status_code=400, detail="Data area kertas indikator tidak lengkap.")
-        _validate_crop_values(*values)
+        crop_tuple = _validate_crop_values(*values)
 
     gate = _resolve_gate()
     if gate is None:
@@ -209,7 +210,7 @@ async def scan(
         )
 
     try:
-        data = await run_in_threadpool(gate.analyze, img)
+        data = await run_in_threadpool(gate.analyze, img, crop_tuple)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception:

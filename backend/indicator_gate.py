@@ -25,14 +25,20 @@ angka yang di-hardcode di modul ini kecuali konstanta struktur yang disebut eksp
 from __future__ import annotations
 
 import bisect
+import csv
 import json
+import logging
 import math
 import os
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.neighbors import KNeighborsClassifier, NearestNeighbors
+
+logger = logging.getLogger("janganbasi.gate")
 
 # --- Konstanta struktur gerbang (spec §5.2) ---------------------------------
 MAX_WORK_DIM = 720          # gambar diperkecil agar segmentasi cepat (proporsional)
@@ -61,6 +67,29 @@ MARKER_RING_INNER = (113, 237)  # margin 2 px di luar tepi jendela
 MARKER_CORE_SLICE = (139, 211)  # ROI inti 60 % (72x72 px)
 
 _CASCADE_PATH = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+
+# --- Konstanta domain v8 & multi-patch ROI (dengan asal angka) --------------
+V8_DATASET_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "data",
+    "dataset_gabungan_ayam_sapi_cumi_ikan_udang_upgraded_v8.csv",
+)
+# Margin 2.0x terhadap p99 jarak Lab LOO v8 (6.20 * 2.0 = 12.40 > maks LOO 11.82)
+# sehingga 0/3995 baris v8 ditandai OOD, sementara kayu/tutup/barcode tetap di luar domain.
+OOD_LOO_MARGIN = 2.0
+PATCH_SIZE_PX = 24          # ukuran patch 24x24 px di sekitar area kertas/crosshair
+PATCH_MAJORITY_MIN = 0.50   # tolak hanya jika mayoritas (>50%) patch OOD
+GLARE_V_MIN = 0.85          # piksel kilap/kondensasi: V > 0.85 dan S < 0.15
+GLARE_S_MAX = 0.15
+DARK_BARCODE_V_MAX = 0.25   # garis gelap barcode: V < 0.25
+WOOD_LID_H_MIN = 22.0       # rentang Hue latar kayu (H ~29) & tutup plastik (H ~30)
+WOOD_LID_H_MAX = 45.0
+SEGAR_C_MIN = 6.5           # ambang chroma minimum kertas di alas putih (C* 7.0-9.2)
+SEGAR_S_MIN = 0.08          # ambang saturasi minimum kertas di alas putih (S 9-14%)
+SEGAR_H_HIGH = 320.0        # batas bawah hue merah-ungu Segar
+SEGAR_H_LOW = 18.0          # batas atas hue merah-oranye Segar (termasuk pergeseran kayu 3-13 deg)
+
+LABEL_TO_SKALA = {"Segar": 5, "Mulai Menurun": 3, "Basi": 1}
 
 
 # ---------------------------------------------------------------------------
@@ -300,7 +329,12 @@ class IndicatorGate:
         }
 
     # -- analisis utama (§5.2 Tahap B & §5.5 REQUIRE_MARKER) -----------------
-    def analyze(self, frame_bgr: np.ndarray, require_marker: Optional[bool] = None) -> dict:
+    def analyze(
+        self,
+        frame_bgr: np.ndarray,
+        require_marker: Optional[bool] = None,
+        crop: Optional[Tuple[float, float, float, float]] = None,
+    ) -> dict:
         t0 = time.perf_counter()
         if frame_bgr is None or frame_bgr.ndim != 3:
             return self._reject("no_paper")
@@ -315,7 +349,7 @@ class IndicatorGate:
         )
         if use_marker:
             return self._analyze_with_marker(frame_bgr, t0)
-        return self._analyze_color_gate(frame_bgr, t0)
+        return self._analyze_color_gate(frame_bgr, t0, crop=crop)
 
     def _analyze_with_marker(self, frame_bgr: np.ndarray, t0: float) -> dict:
         """Fase 6 (§5.5): deteksi 4 penanda ArUco ID 0-3, warpPerspective, WB cincin putih."""
@@ -411,7 +445,12 @@ class IndicatorGate:
                     wb_ok = True
         return wb_ok, gains
 
-    def _analyze_color_gate(self, frame_bgr: np.ndarray, t0: float) -> dict:
+    def _analyze_color_gate(
+        self,
+        frame_bgr: np.ndarray,
+        t0: float,
+        crop: Optional[Tuple[float, float, float, float]] = None,
+    ) -> dict:
         th = self.th
         H0, W0 = frame_bgr.shape[:2]
 
@@ -441,6 +480,23 @@ class IndicatorGate:
         if glare > th["glare_max"]:
             return self._reject("glare", L=frame_L, glare=glare)
 
+        if crop is not None:
+            cx, cy, cw_n, ch_n = crop
+            rx0 = max(0, min(W - 1, int(round(cx * W))))
+            ry0 = max(0, min(H - 1, int(round(cy * H))))
+            rx1 = max(rx0 + 1, min(W, int(round((cx + cw_n) * W))))
+            ry1 = max(ry0 + 1, min(H, int(round((cy + ch_n) * H))))
+            v8_model = get_v8_model()
+            if v8_model is not None:
+                patch_res = analyze_patches(img[ry0:ry1, rx0:rx1], v8_model, t0=t0)
+                patch_res["paper_box"] = {
+                    "x": round(cx, 4),
+                    "y": round(cy, 4),
+                    "w": round(cw_n, 4),
+                    "h": round(ch_n, 4),
+                }
+                return patch_res
+
         # 2. Segmentasi kertas -------------------------------------------------
         def _find_paper_contour(chroma_map: np.ndarray, c_thresh: float):
             m = (chroma_map >= c_thresh).astype(np.uint8) * 255
@@ -465,12 +521,10 @@ class IndicatorGate:
             c_rel = np.hypot(ac - float(np.median(border_a)), bc - float(np.median(border_b)))
             cnt, area_ratio, (bx, by, bw, bh), rect = _find_paper_contour(c_rel, max(th["c_min"], 10.0))
 
-        if cnt is None:
-            reason = "too_dark" if frame_L < th["L_min"] else "no_paper"
-            return self._reject(reason, L=frame_L, glare=glare)
-
-        if (bw < MIN_SIDE_PX or bh < MIN_SIDE_PX or area_ratio < AREA_MIN
-                or area_ratio > AREA_MAX or rect < th["rect_min"]):
+        if cnt is None or (
+            bw < MIN_SIDE_PX or bh < MIN_SIDE_PX or area_ratio < AREA_MIN
+            or area_ratio > AREA_MAX or rect < th["rect_min"]
+        ):
             reason = "too_dark" if frame_L < th["L_min"] else "no_paper"
             return self._reject(reason, L=frame_L, glare=glare)
 
@@ -492,7 +546,7 @@ class IndicatorGate:
         box_norm = {"x": round(bx / W, 4), "y": round(by / H, 4),
                     "w": round(bw / W, 4), "h": round(bh / H, 4)}
         blur_var = float(cv2.Laplacian(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
-        return self._score_roi(
+        res = self._score_roi(
             roi=roi,
             wb_ok=wb_ok,
             gains=gains,
@@ -504,6 +558,16 @@ class IndicatorGate:
             t0=t0,
             marker_used=False,
         )
+        if not res.get("accepted") and (
+            res.get("reason") == "out_of_palette"
+            or (res.get("reason") == "skin" and box_norm["w"] > 0.65)
+        ):
+            v8_model = get_v8_model()
+            if v8_model is not None:
+                patch_res = analyze_patches(img, v8_model, t0=t0)
+                if patch_res.get("accepted"):
+                    return patch_res
+        return res
 
     def _score_roi(
         self,
@@ -605,6 +669,270 @@ class IndicatorGate:
             if _iou((float(fx), float(fy), float(fw), float(fh)), paper_box) > FACE_IOU_MAX:
                 return True
         return False
+
+
+class V8DomainModel:
+    """Model domain & klasifikasi berbasis dataset v8 (3.995 baris)."""
+
+    def __init__(self, csv_path: str = V8_DATASET_PATH):
+        self.csv_path = csv_path
+        with open(csv_path, newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        if not rows:
+            raise ValueError(f"Dataset v8 kosong: {csv_path}")
+
+        self.n_rows = len(rows)
+        self.lab_train = np.array(
+            [[float(r["L_star"]), float(r["a_star"]), float(r["b_star"])] for r in rows],
+            dtype=np.float64,
+        )
+        self.X_train = np.array(
+            [
+                [
+                    float(r["R"]),
+                    float(r["G"]),
+                    float(r["B"]),
+                    float(r["L_star"]),
+                    float(r["a_star"]),
+                    float(r["b_star"]),
+                    float(r["H_deg"]),
+                    float(r["S_norm"]),
+                    float(r["V_norm"]),
+                ]
+                for r in rows
+            ],
+            dtype=np.float64,
+        )
+        self.y_train = np.array([r["label_kesegaran"] for r in rows])
+
+        # Hitung ambang jarak Lab LOO saat load: p99 * OOD_LOO_MARGIN
+        nn_loo = NearestNeighbors(n_neighbors=2, metric="euclidean").fit(self.lab_train)
+        dists, _ = nn_loo.kneighbors(self.lab_train)
+        self.loo_p95 = float(np.percentile(dists[:, 1], 95))
+        self.loo_p99 = float(np.percentile(dists[:, 1], 99))
+        self.loo_max = float(np.max(dists[:, 1]))
+        self.ood_lab_threshold = self.loo_p99 * OOD_LOO_MARGIN
+
+        self.nn_domain = NearestNeighbors(n_neighbors=1, metric="euclidean").fit(self.lab_train)
+        self.knn_clf = KNeighborsClassifier(n_neighbors=5, weights="distance").fit(
+            self.X_train, self.y_train
+        )
+        self.rf_clf = RandomForestClassifier(n_estimators=100, random_state=42).fit(
+            self.X_train, self.y_train
+        )
+        logger.debug(
+            "V8DomainModel loaded: n=%d, loo_p99=%.2f, ood_thresh=%.2f",
+            self.n_rows,
+            self.loo_p99,
+            self.ood_lab_threshold,
+        )
+
+    def check_ood(
+        self, L: float, a: float, b: float, s_norm: Optional[float] = None
+    ) -> Tuple[bool, float, str]:
+        """Periksa apakah titik Lab berada di luar domain v8.
+        Mengembalikan (is_ood, knn_dist, reason).
+        """
+        dist = float(self.nn_domain.kneighbors([[L, a, b]], return_distance=True)[0][0][0])
+        chroma = math.hypot(a, b)
+        # Tolak akromatik murni (abu/hitam/putih) di luar sampel v8
+        if chroma < 5.0 and (s_norm is None or s_norm < 0.05) and dist > 1.0:
+            return True, dist, f"achromatic(C={chroma:.2f})"
+        if dist > self.ood_lab_threshold:
+            return True, dist, f"lab_dist={dist:.2f}>{self.ood_lab_threshold:.2f}"
+        if s_norm is not None and chroma < SEGAR_C_MIN and s_norm < SEGAR_S_MIN and dist > self.loo_p95:
+            return True, dist, f"low_chroma(C={chroma:.2f},S={s_norm:.2f})"
+        return False, dist, "in_domain"
+
+    def predict(
+        self, r: float, g: float, b: float, L: float, a: float, b_star: float,
+        h_deg: float = 0.0, s_norm: float = 0.0, v_norm: float = 0.0,
+    ) -> dict:
+        """Prediksi label & probabilitas menggunakan RandomForest + k-NN."""
+        feat = np.array([[r, g, b, L, a, b_star, h_deg, s_norm, v_norm]], dtype=np.float64)
+        rf_probs = self.rf_clf.predict_proba(feat)[0]
+        knn_probs = self.knn_clf.predict_proba(feat)[0]
+        classes = list(self.rf_clf.classes_)
+        avg_probs = {c: float(0.5 * rf_probs[i] + 0.5 * knn_probs[i]) for i, c in enumerate(classes)}
+        best_label = max(avg_probs, key=avg_probs.get)
+        return {
+            "label": best_label,
+            "skala": LABEL_TO_SKALA.get(best_label, 3),
+            "confidence": avg_probs[best_label],
+            "probabilities": {k: round(v, 4) for k, v in avg_probs.items()},
+        }
+
+
+_V8_MODEL: Optional[V8DomainModel] = None
+
+
+def get_v8_model() -> Optional[V8DomainModel]:
+    """Muat V8DomainModel secara lazy jika file v8 tersedia."""
+    global _V8_MODEL
+    if _V8_MODEL is None and os.path.isfile(V8_DATASET_PATH):
+        _V8_MODEL = V8DomainModel(V8_DATASET_PATH)
+    return _V8_MODEL
+
+
+def _rgb_to_hsv_norm(rgb: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Konversi RGB (N,3) uint8 ke H (0-360), S (0-1), V (0-1)."""
+    rf = rgb[:, 0] / 255.0
+    gf = rgb[:, 1] / 255.0
+    bf = rgb[:, 2] / 255.0
+    cmax = np.maximum(np.maximum(rf, gf), bf)
+    cmin = np.minimum(np.minimum(rf, gf), bf)
+    diff = cmax - cmin
+    h = np.zeros_like(cmax)
+    mask = diff > 1e-6
+    r_m = mask & (cmax == rf)
+    g_m = mask & (cmax == gf)
+    b_m = mask & (cmax == bf)
+    h[r_m] = (60.0 * ((gf[r_m] - bf[r_m]) / diff[r_m]) + 360.0) % 360.0
+    h[g_m] = (60.0 * ((bf[g_m] - rf[g_m]) / diff[g_m]) + 120.0) % 360.0
+    h[b_m] = (60.0 * ((rf[b_m] - gf[b_m]) / diff[b_m]) + 240.0) % 360.0
+    s = np.where(cmax > 1e-6, diff / np.maximum(cmax, 1e-6), 0.0)
+    return h, s, cmax
+
+
+def analyze_patches(img_bgr: np.ndarray, v8_model: V8DomainModel, t0: Optional[float] = None) -> dict:
+    """Analisis multi-patch 24x24 dengan filter kilap, barcode gelap, dan latar kayu/tutup."""
+    if t0 is None:
+        t0 = time.perf_counter()
+    H, W = img_bgr.shape[:2]
+    # Ambil grid patch 24x24 di area tengah-atas/tengah frame (tidak bergantung posisi barcode)
+    ps = min(PATCH_SIZE_PX, H, W)
+    y0 = max(0, int(H * 0.20))
+    y1 = min(H, int(H * 0.75))
+    x0 = max(0, int(W * 0.15))
+    x1 = min(W, int(W * 0.85))
+    if y1 - y0 < ps:
+        y0, y1 = 0, H
+    if x1 - x0 < ps:
+        x0, x1 = 0, W
+
+    patch_results: List[dict] = []
+    ood_count = 0
+    total_px_before = 0
+    total_px_after = 0
+
+    step_y = max(ps, (y1 - y0) // 6)
+    step_x = max(ps, (x1 - x0) // 6)
+    for py in range(y0, y1 - ps + 1, step_y):
+        for px in range(x0, x1 - ps + 1, step_x):
+            patch_bgr = img_bgr[py : py + ps, px : px + ps]
+            patch_rgb = patch_bgr[..., ::-1].reshape(-1, 3)
+            total_px_before += len(patch_rgb)
+            h_px, s_px, v_px = _rgb_to_hsv_norm(patch_rgb)
+
+            # Filter piksel kilap (V > 0.92 & S < 0.08), barcode gelap (V < 0.25),
+            # dan latar kayu/tutup murni (H 22-45 deg dengan S < 0.30 atau V < 0.65)
+            is_glare = (v_px > 0.92) & (s_px < 0.08)
+            is_dark = v_px < DARK_BARCODE_V_MAX
+            is_wood_lid = (h_px >= WOOD_LID_H_MIN) & (h_px <= WOOD_LID_H_MAX) & (
+                (s_px < 0.30) | (v_px < 0.65)
+            )
+            valid_mask = ~(is_glare | is_dark | is_wood_lid)
+            if int(np.sum(valid_mask)) < max(10, int(0.2 * len(patch_rgb))):
+                # Abaikan patch latar murni (kayu/tutup/barcode/kilap)
+                continue
+
+            total_px_after += int(np.sum(valid_mask))
+            valid_bgr = patch_bgr.reshape(-1, 3)[valid_mask]
+            valid_rgb = patch_rgb[valid_mask]
+            med_r, med_g, med_b = [float(x) for x in np.median(valid_rgb, axis=0)]
+            med_h = float(np.median(h_px[valid_mask]))
+            med_s = float(np.median(s_px[valid_mask]))
+            med_v = float(np.median(v_px[valid_mask]))
+
+            lab_px = bgr_to_lab(valid_bgr.reshape(-1, 1, 3)).reshape(-1, 3)
+            med_L, med_a, med_b_star = [float(x) for x in np.median(lab_px, axis=0)]
+
+            is_ood, knn_dist, ood_reason = v8_model.check_ood(med_L, med_a, med_b_star, med_s)
+            if is_ood:
+                ood_count += 1
+                logger.debug(
+                    "Patch (%d,%d) OOD: RGB=(%.0f,%.0f,%.0f) Lab=(%.1f,%.1f,%.1f) %s",
+                    px, py, med_r, med_g, med_b, med_L, med_a, med_b_star, ood_reason,
+                )
+            else:
+                pred = v8_model.predict(
+                    med_r, med_g, med_b, med_L, med_a, med_b_star, med_h, med_s, med_v
+                )
+                patch_results.append(
+                    {
+                        "rgb": (med_r, med_g, med_b),
+                        "lab": (med_L, med_a, med_b_star),
+                        "knn_dist": knn_dist,
+                        "pred": pred,
+                    }
+                )
+
+    total_patches = len(patch_results) + ood_count
+    in_domain_ratio = len(patch_results) / max(1, total_patches)
+    logger.debug(
+        "analyze_patches: roi=(%d,%d,%d,%d) px=%d->%d patches=%d/%d in_domain",
+        x0, y0, x1 - x0, y1 - y0, total_px_before, total_px_after, len(patch_results), total_patches,
+    )
+
+    if total_patches == 0 or in_domain_ratio < (1.0 - PATCH_MAJORITY_MIN):
+        return {
+            "accepted": False,
+            "reason": "out_of_palette",
+            "quality": {"L": 0.0, "glare": 0.0, "wb_ok": False},
+            "paper_box": None,
+            "patch_stats": {
+                "total_patches": total_patches,
+                "in_domain_patches": len(patch_results),
+                "in_domain_ratio": round(in_domain_ratio, 4),
+            },
+            "processing_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+
+    # Suara mayoritas dari patch in-domain
+    votes: Dict[str, int] = {}
+    for pr in patch_results:
+        lbl = pr["pred"]["label"]
+        votes[lbl] = votes.get(lbl, 0) + 1
+    winner_label = max(votes, key=votes.get)
+    winner_patches = [pr for pr in patch_results if pr["pred"]["label"] == winner_label]
+
+    med_L = float(np.median([p["lab"][0] for p in winner_patches]))
+    med_a = float(np.median([p["lab"][1] for p in winner_patches]))
+    med_b_star = float(np.median([p["lab"][2] for p in winner_patches]))
+    med_C = math.hypot(med_a, med_b_star)
+    h_deg = lab_hue(med_a, med_b_star)
+    r8, g8, b8 = lab_to_srgb255(med_L, med_a, med_b_star)
+    avg_conf = float(np.mean([p["pred"]["confidence"] for p in winner_patches]))
+    med_knn_dist = float(np.median([p["knn_dist"] for p in winner_patches]))
+    skala = LABEL_TO_SKALA.get(winner_label, 3)
+
+    return {
+        "accepted": True,
+        "reason": None,
+        "skala": skala,
+        "label": winner_label,
+        "index": float(skala),
+        "confidence": round(avg_conf, 4),
+        "color": {
+            "hex": "#{:02X}{:02X}{:02X}".format(r8, g8, b8),
+            "rgb": [r8, g8, b8],
+            "lab": [round(med_L, 2), round(med_a, 2), round(med_b_star, 2)],
+            "h_deg": round(h_deg, 2),
+            "chroma": round(med_C, 2),
+            "name": color_name(h_deg, med_C),
+        },
+        "quality": {"L": round(med_L, 2), "glare": 0.0, "wb_ok": False},
+        "paper_box": {"x": round(x0 / W, 4), "y": round(y0 / H, 4), "w": round((x1 - x0) / W, 4), "h": round((y1 - y0) / H, 4)},
+        "marker_used": False,
+        "patch_stats": {
+            "total_patches": total_patches,
+            "in_domain_patches": len(patch_results),
+            "in_domain_ratio": round(in_domain_ratio, 4),
+            "median_knn_dist": round(med_knn_dist, 4),
+            "probabilities": winner_patches[0]["pred"]["probabilities"],
+        },
+        "processing_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+    }
 
 
 def clear_cache() -> None:

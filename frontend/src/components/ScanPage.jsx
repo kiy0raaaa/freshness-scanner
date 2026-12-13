@@ -59,7 +59,7 @@ export default function ScanPage({
 
       try {
         const file = await canvasToJpegFile(frameObj.canvas);
-        const data = await scanImage(file);
+        const data = await scanImage(file, { crop: frameObj.crop });
 
         if (!data?.accepted) {
           const msg = mapRejectMessage(data?.reason);

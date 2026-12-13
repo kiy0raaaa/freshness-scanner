@@ -315,14 +315,23 @@ export default function CameraCapture({
 
       // Lolos warna & keseragaman: kumpulkan frame stabil berturut-turut
       const captured = captureVideoFrame(video);
+      const vw = video.videoWidth || captured.width || 1;
+      const vh = video.videoHeight || captured.height || 1;
+      const cropNorm = {
+        x: Math.max(0, Math.min(1, crop.x / vw)),
+        y: Math.max(0, Math.min(1, crop.y / vh)),
+        w: Math.max(0.01, Math.min(1, crop.w / vw)),
+        h: Math.max(0.01, Math.min(1, crop.h / vh)),
+      };
+      const frameWithCrop = { ...captured, crop: cropNorm };
       if (stableFramesRef.current.length === 0 || !gate.stable) {
-        stableFramesRef.current = [{ centerAb: gate.centerAb, frame: captured }];
+        stableFramesRef.current = [{ centerAb: gate.centerAb, frame: frameWithCrop }];
         setScanningLine(true);
         setStatusText("Kertas terdeteksi, tahan sebentar…");
         return;
       }
 
-      stableFramesRef.current.push({ centerAb: gate.centerAb, frame: captured });
+      stableFramesRef.current.push({ centerAb: gate.centerAb, frame: frameWithCrop });
       setScanningLine(true);
       setStatusText(STATUS_SCANNING);
 
