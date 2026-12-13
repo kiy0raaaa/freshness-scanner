@@ -23,7 +23,7 @@ const CODE128_PATTERNS = [
   "2331112", // 106: Stop
 ].map((s) => s.split("").map(Number));
 
-const ADAPTIVE_BIASES = [0, 3, -3, 6];
+const ADAPTIVE_BIASES = [0, 3, -3, 6, -6, 10, -10];
 
 function matchCode128Pattern(runs, idx, isStop = false) {
   const len = isStop ? 7 : 6;

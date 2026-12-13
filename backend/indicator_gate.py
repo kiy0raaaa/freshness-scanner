@@ -482,8 +482,6 @@ class IndicatorGate:
 
         if p90_L < th["L_min"]:
             return self._reject("too_dark", L=frame_L, glare=glare)
-        if glare > th["glare_max"]:
-            return self._reject("glare", L=frame_L, glare=glare)
 
         if crop is not None:
             cx, cy, cw_n, ch_n = crop
@@ -501,6 +499,9 @@ class IndicatorGate:
                     "h": round(ch_n, 4),
                 }
                 return patch_res
+
+        if glare > th["glare_max"]:
+            return self._reject("glare", L=frame_L, glare=glare)
 
         # 2. Segmentasi kertas -------------------------------------------------
         def _find_paper_contour(chroma_map: np.ndarray, c_thresh: float):
@@ -564,7 +565,7 @@ class IndicatorGate:
             marker_used=False,
         )
         if not res.get("accepted") and (
-            res.get("reason") in ("out_of_palette", "not_uniform")
+            res.get("reason") == "out_of_palette"
             or (res.get("reason") == "skin" and box_norm["w"] > 0.65)
         ):
             v8_model = get_v8_model()
@@ -784,12 +785,13 @@ class V8DomainModel:
             for i, wi in zip(idx5, w):
                 lbl = str(self.y_train[i])
                 avg_probs[lbl] = avg_probs.get(lbl, 0.0) + float(wi)
-        best_label = max(avg_probs, key=avg_probs.get)
+        avg_probs = {str(k): float(v) for k, v in avg_probs.items()}
+        best_label = str(max(avg_probs, key=avg_probs.get))
         return {
             "label": best_label,
-            "skala": LABEL_TO_SKALA.get(best_label, 3),
-            "confidence": avg_probs[best_label],
-            "probabilities": {k: round(v, 4) for k, v in avg_probs.items()},
+            "skala": int(LABEL_TO_SKALA.get(best_label, 3)),
+            "confidence": float(avg_probs[best_label]),
+            "probabilities": {str(k): round(float(v), 4) for k, v in avg_probs.items()},
         }
 
 
