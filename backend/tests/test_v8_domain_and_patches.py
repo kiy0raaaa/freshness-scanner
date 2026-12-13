@@ -155,3 +155,27 @@ def test_7_explicit_crop_roi_used_by_backend(gate):
     assert res["accepted"] is True
     assert res["label"] == "Segar"
     assert res["paper_box"] == {"x": 0.4, "y": 0.4, "w": 0.2, "h": 0.2}
+
+
+def test_8_api_scan_with_crop_returns_segar():
+    """Integrasi FastAPI /api/scan dengan crop_x..crop_h meneruskan keyword crop= dengan benar."""
+    import io
+    import cv2
+    from fastapi.testclient import TestClient
+    import backend.main as main
+
+    img = np.full((1000, 1000, 3), (36, 82, 130), dtype=np.uint8)
+    img[400:600, 400:600] = (71, 80, 119)
+    ok, buf = cv2.imencode(".jpg", img)
+    assert ok
+
+    with TestClient(main.app) as client:
+        r = client.post(
+            "/api/scan",
+            files={"file": ("test.jpg", io.BytesIO(buf.tobytes()), "image/jpeg")},
+            data={"crop_x": "0.4", "crop_y": "0.4", "crop_w": "0.2", "crop_h": "0.2"},
+        )
+    assert r.status_code == 200
+    body = r.json()["data"]
+    assert body["accepted"] is True
+    assert body["label"] == "Segar"

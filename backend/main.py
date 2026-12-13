@@ -210,7 +210,7 @@ async def scan(
         )
 
     try:
-        data = await run_in_threadpool(gate.analyze, img, crop_tuple)
+        data = await run_in_threadpool(lambda: gate.analyze(img, crop=crop_tuple))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception:
