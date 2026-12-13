@@ -3,9 +3,11 @@
 
 import axios from "axios";
 
+const envUrl = import.meta.env.VITE_API_URL;
 const DEFAULT_API_URL =
-  import.meta.env.VITE_API_URL ??
-  (import.meta.env.PROD ? "" : "http://localhost:8000");
+  import.meta.env.PROD && (!envUrl || envUrl.includes("localhost"))
+    ? ""
+    : envUrl || "http://localhost:8000";
 
 const api = axios.create({
   baseURL: DEFAULT_API_URL,
