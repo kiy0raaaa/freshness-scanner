@@ -1,6 +1,6 @@
 {
   "version": "2026-12-13",
-  "created_at": "2026-12-13T09:32:07+00:00",
+  "created_at": "2026-12-13T10:31:29+00:00",
   "source": "default-literature",
   "ladder_source": "literature",
   "ladder_end": "yellow",
@@ -150,25 +150,25 @@
     "wb_conf_penalty": 0.8
   },
   "validation": {
-    "n_samples": 2427,
-    "accuracy_bounds": 0.923,
-    "loo_accuracy": 0.9019,
-    "loo_accuracy_pm1": 0.9885,
+    "n_samples": 2753,
+    "accuracy_bounds": 0.9157,
+    "loo_accuracy": 0.8961,
+    "loo_accuracy_pm1": 0.9738,
     "confusion": {
       "1": {
-        "1": 814,
+        "1": 852,
         "3": 1,
         "5": 2
       },
       "3": {
-        "1": 34,
-        "3": 575,
-        "5": 110
+        "1": 32,
+        "3": 613,
+        "5": 101
       },
       "5": {
-        "1": 26,
-        "3": 65,
-        "5": 800
+        "1": 70,
+        "3": 80,
+        "5": 1002
       }
     },
     "adjacent_deltaE": [
@@ -181,7 +181,7 @@
           1,
           3
         ],
-        "dE_ab": 37.51,
+        "dE_ab": 37.37,
         "terpisah": true
       },
       {
@@ -193,86 +193,86 @@
           3,
           5
         ],
-        "dE_ab": 28.3,
+        "dE_ab": 24.52,
         "terpisah": true
       }
     ]
   },
   "csv_observed": {
-    "n_samples": 2427,
+    "n_samples": 2753,
     "classes": {
       "Segar": {
         "skala": 5,
-        "n": 891,
-        "n_real": 20,
-        "L": 47.47,
-        "a": 21.07,
-        "b": -7.08,
-        "C": 22.23,
-        "h_deg": 341.43,
-        "u": 341.43,
+        "n": 1152,
+        "n_real": 22,
+        "L": 47.82,
+        "a": 16.9,
+        "b": -4.72,
+        "C": 17.55,
+        "h_deg": 344.4,
+        "u": 344.4,
         "C_p5": 4.57,
-        "iqr_a": 16.33,
-        "iqr_b": 11.52
+        "iqr_a": 17.21,
+        "iqr_b": 12.23
       },
       "Mulai Menurun": {
         "skala": 3,
-        "n": 719,
-        "n_real": 10,
-        "L": 56.74,
-        "a": -7.12,
-        "b": -9.55,
-        "C": 11.91,
-        "h_deg": 233.31,
-        "u": 233.31,
-        "C_p5": 8.83,
-        "iqr_a": 15.11,
-        "iqr_b": 11.49
+        "n": 746,
+        "n_real": 9,
+        "L": 56.11,
+        "a": -7.17,
+        "b": -9.34,
+        "C": 11.78,
+        "h_deg": 232.48,
+        "u": 232.48,
+        "C_p5": 8.14,
+        "iqr_a": 14.48,
+        "iqr_b": 10.94
       },
       "Basi": {
         "skala": 1,
-        "n": 817,
+        "n": 855,
         "n_real": 9,
         "L": 68.84,
-        "a": -9.6,
-        "b": 27.88,
-        "C": 29.48,
-        "h_deg": 109.0,
-        "u": 109.0,
+        "a": -9.69,
+        "b": 27.94,
+        "C": 29.58,
+        "h_deg": 109.13,
+        "u": 109.13,
         "C_p5": 16.81,
-        "iqr_a": 11.2,
-        "iqr_b": 16.68
+        "iqr_a": 10.98,
+        "iqr_b": 16.34
       }
     },
     "ladder": {
-      "1": 109.0,
-      "3": 233.31,
-      "5": 341.43
+      "1": 109.13,
+      "3": 232.48,
+      "5": 344.4
     },
     "boundaries": {
-      "1|3": 164.16,
-      "3|5": 302.37
+      "1|3": 163.81,
+      "3|5": 302.44
     },
     "c_min_formula": 8.0,
-    "dab_max_formula": 36.9,
-    "accuracy_bounds": 0.923,
-    "loo_accuracy": 0.9019,
-    "loo_accuracy_pm1": 0.9885,
+    "dab_max_formula": 36.3,
+    "accuracy_bounds": 0.9157,
+    "loo_accuracy": 0.8961,
+    "loo_accuracy_pm1": 0.9738,
     "confusion": {
       "1": {
-        "1": 814,
+        "1": 852,
         "3": 1,
         "5": 2
       },
       "3": {
-        "1": 34,
-        "3": 575,
-        "5": 110
+        "1": 32,
+        "3": 613,
+        "5": 101
       },
       "5": {
-        "1": 26,
-        "3": 65,
-        "5": 800
+        "1": 70,
+        "3": 80,
+        "5": 1002
       }
     },
     "adjacent_deltaE": [
@@ -285,7 +285,7 @@
           1,
           3
         ],
-        "dE_ab": 37.51,
+        "dE_ab": 37.37,
         "terpisah": true
       },
       {
@@ -297,31 +297,51 @@
           3,
           5
         ],
-        "dE_ab": 28.3,
+        "dE_ab": 24.52,
         "terpisah": true
       }
     ],
     "inconsistencies": [
-      "jarak antar kelas skala 3-5 (dE_ab=28.30) < dab_max 36.9: kelas saling tumpang tindih"
+      "jarak antar kelas skala 3-5 (dE_ab=24.52) < dab_max 36.3: kelas saling tumpang tindih"
     ]
   },
   "isotonic_tvbn": {
-    "n": 2915,
+    "n": 3265,
     "points": [
       [
-        45.3,
-        14.45
+        46.4,
+        8.77
+      ],
+      [
+        47.1,
+        8.96
+      ],
+      [
+        56.7,
+        9.32
+      ],
+      [
+        57.6,
+        9.35
       ],
       [
         60.3,
-        25.88
+        18.68
+      ],
+      [
+        66.5,
+        24.31
+      ],
+      [
+        72.2,
+        24.74
       ]
     ]
   },
   "sisa_waktu_jam": {
     "Segar": {
-      "4": 117.6,
-      "25": 27.0
+      "4": 120.0,
+      "25": 27.3
     },
     "Mulai Menurun": {
       "4": 48.0,
@@ -339,12 +359,12 @@
     ],
     "low_sample_classes": [],
     "buffer_rows_excluded": 580,
-    "csv_max_chroma": 29.48,
+    "csv_max_chroma": 29.58,
     "freshness_palette_changed": true,
     "blur_var_min_source": "assumed-default",
     "adjacent_classes_similar": false,
     "inconsistencies": [
-      "jarak antar kelas skala 3-5 (dE_ab=28.30) < dab_max 36.9: kelas saling tumpang tindih"
+      "jarak antar kelas skala 3-5 (dE_ab=24.52) < dab_max 36.3: kelas saling tumpang tindih"
     ]
   }
 }
