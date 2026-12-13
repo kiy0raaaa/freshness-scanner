@@ -128,15 +128,21 @@ export function evaluateTahapF(pixels, calibration, prevCenterAb = null) {
   let sumValidB = 0;
 
   for (let i = 0, p = 0; i < pixels.length; i += 4, p++) {
-    const { L, a, b } = rgbToLab(pixels[i], pixels[i + 1], pixels[i + 2]);
+    const r = pixels[i], g = pixels[i + 1], bCh = pixels[i + 2];
+    const cmax = Math.max(r, g, bCh) / 255.0;
+    const cmin = Math.min(r, g, bCh) / 255.0;
+    const sat = cmax > 1e-6 ? (cmax - cmin) / cmax : 0;
+    const { L, a, b } = rgbToLab(r, g, bCh);
     Ls[p] = L;
     As[p] = a;
     Bs[p] = b;
     sumA += a;
     sumB += b;
     const chroma = Math.hypot(a, b);
+    // Abaikan piksel kilap/kondensasi (V > 0.92 & S < 0.08) dan garis gelap (V < 0.25)
+    const isGlareOrDark = (cmax > 0.92 && sat < 0.08) || cmax < 0.25;
     // Domain hue 360 derajat: semua warna berchroma cukup diterima; piksel hitam/abu-abu/putih (C* < cMin) ditolak
-    const matchesClass = chroma >= cMin;
+    const matchesClass = !isGlareOrDark && chroma >= cMin;
 
     if (chroma >= cMin) {
       anyChromaCount++;
