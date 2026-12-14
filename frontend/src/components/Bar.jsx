@@ -45,6 +45,24 @@ function Logo() {
   );
 }
 
+function NavButton({ item, active, onClick }) {
+  return (
+    <button
+      type="button"
+      data-p={item.id}
+      className={active ? "on" : ""}
+      aria-current={active ? "page" : undefined}
+      onClick={onClick}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        {item.extra}
+        <path d={item.path} />
+      </svg>
+      {item.id === "scan" ? <span>{item.label}</span> : item.label}
+    </button>
+  );
+}
+
 export default function Bar({ tab, onTabChange, dark, onToggleTheme }) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
@@ -84,28 +102,20 @@ export default function Bar({ tab, onTabChange, dark, onToggleTheme }) {
       </button>
 
       <nav aria-label="Navigasi utama">
-        {NAV.map((item) => {
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-p={item.id}
-              className={active ? "on" : ""}
-              aria-current={active ? "page" : undefined}
-              onClick={() => {
-                onTabChange(item.id);
-                setMenuOpen(false);
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                {item.extra}
-                <path d={item.path} />
-              </svg>
-              {item.id === "scan" ? <span>{item.label}</span> : item.label}
-            </button>
-          );
-        })}
+        <div className="nav-links">
+          {NAV.filter((item) => item.id !== "scan").map((item) => (
+            <NavButton key={item.id} item={item} active={tab === item.id} onClick={() => {
+              onTabChange(item.id);
+              setMenuOpen(false);
+            }} />
+          ))}
+        </div>
+        <div className="nav-scan">
+          <NavButton item={NAV.find((item) => item.id === "scan")} active={tab === "scan"} onClick={() => {
+            onTabChange("scan");
+            setMenuOpen(false);
+          }} />
+        </div>
       </nav>
     </div>
   );
