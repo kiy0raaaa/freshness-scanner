@@ -102,7 +102,7 @@ export default function Bar({ tab, onTabChange, dark, onToggleTheme }) {
                 {item.extra}
                 <path d={item.path} />
               </svg>
-              {item.label}
+              {item.id === "scan" ? <span>{item.label}</span> : item.label}
             </button>
           );
         })}
