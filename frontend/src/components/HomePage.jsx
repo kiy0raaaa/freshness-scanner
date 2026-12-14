@@ -91,6 +91,13 @@ export default function HomePage({ hidden = false }) {
           {FOOD_QUOTES.map((quote, i) => (
             <div key={`food-${i}`} className={`slide food-slide ${dark ? "dark" : "light"}`}>
               <img
+                className="food-photo-back"
+                src={`/catalog/${dark ? "dark" : "light"}/${dark ? "dark" : "light"}-catalog-${String(i + 1).padStart(2, "0")}.jpg`}
+                alt=""
+                aria-hidden="true"
+                draggable="false"
+              />
+              <img
                 className="food-photo"
                 src={`/catalog/${dark ? "dark" : "light"}/${dark ? "dark" : "light"}-catalog-${String(i + 1).padStart(2, "0")}.jpg`}
                 alt={`Katalog makanan ${i + 1}`}
