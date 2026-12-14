@@ -6,6 +6,10 @@ import { SCALE_GUIDE } from "../constants/scale";
 
 const SLIDE_INTERVAL = 4000;
 const FOOD_QUOTES = ["Eat well, live well.", "Safe food, safe life.", "Fresh choices, healthy days.", "Good food, good mood.", "Choose safe. Stay healthy.", "Healthy bites, brighter life.", "Check your food!"];
+const FOCUS_Y = {
+  dark: ["54%", "58%", "50%", "55%", "76%", "54%", "56%"],
+  light: ["66%", "64%", "68%", "55%", "50%", "62%", "54%"],
+};
 
 const GUIDE_STEPS = [
   {
@@ -91,16 +95,12 @@ export default function HomePage({ hidden = false }) {
           {FOOD_QUOTES.map((quote, i) => (
             <div key={`food-${i}`} className={`slide food-slide ${dark ? "dark" : "light"}`}>
               <img
-                className="food-photo-back"
-                src={`/catalog/${dark ? "dark" : "light"}/${dark ? "dark" : "light"}-catalog-${String(i + 1).padStart(2, "0")}.jpg`}
-                alt=""
-                aria-hidden="true"
-                draggable="false"
-              />
-              <img
                 className="food-photo"
                 src={`/catalog/${dark ? "dark" : "light"}/${dark ? "dark" : "light"}-catalog-${String(i + 1).padStart(2, "0")}.jpg`}
                 alt={`Katalog makanan ${i + 1}`}
+                style={{ "--focus-y": FOCUS_Y[dark ? "dark" : "light"][i] || "40%" }}
+                loading={i === 0 ? "eager" : "lazy"}
+                decoding="async"
                 draggable="false"
               />
               <p className="food-quote">{quote}</p>
