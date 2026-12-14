@@ -51,7 +51,7 @@ export default function Bar({ tab, onTabChange, dark, onToggleTheme }) {
         <h1>
           <Logo />
           <span>
-            janganBasi!
+            <span className="brand-name"><span>Jangan</span><span>Basi!</span></span>
             <small>kertas indikator antosianin</small>
           </span>
         </h1>

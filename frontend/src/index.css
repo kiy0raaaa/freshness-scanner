@@ -94,8 +94,9 @@ body.home:not(.scrolled) .bar{
 }
 .bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;vertical-align:middle}
 .bar header{display:flex;align-items:center;gap:4px;flex:none;padding:0;margin:0}
-.bar h1{display:flex;align-items:center;gap:3px;font-size:12px;line-height:15px;font-weight:700;color:var(--hi);white-space:nowrap}
+.bar h1{display:flex;align-items:center;gap:3px;font-size:12px;line-height:15px;font-weight:700;color:var(--hi);white-space:normal}
 .bar h1 span{display:flex;flex-direction:column}
+.bar h1 .brand-name{line-height:.9}
 .bar h1 small{display:none}
 .bar h1 svg{width:30px;height:30px;padding:3px;border-radius:8px;background:var(--a);color:var(--on);--bg:var(--a)}
 .bar #theme{display:none;flex:none}
@@ -114,7 +115,7 @@ body.home:not(.scrolled) .bar{
 .bar nav svg{width:18px;height:18px}
 .bar nav button.on{background:var(--a);color:var(--on)}
 .bar nav button[data-p=scan]{
-  order:9;height:30px;padding:0 6px;border-radius:8px;
+  order:9;height:34px;padding:0 9px;border-radius:8px;font-size:11px;
   background:var(--a);color:var(--on);
 }
 .bar nav button[data-p=scan] svg{display:none}
@@ -131,12 +132,13 @@ body.home:not(.scrolled) .bar{
   background:linear-gradient(135deg,var(--a),var(--b));
   color:var(--on);
 }
-.food-slide{isolation:isolate;overflow:hidden;background:var(--bg);}
-.food-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 48%;z-index:-2}
+.food-slide{isolation:isolate;overflow:hidden;background:linear-gradient(180deg,var(--b),#fff);}
+.food-slide.dark{background:linear-gradient(180deg,#4a101c,#000)}
+.food-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 48%;z-index:-2;mask-image:radial-gradient(ellipse at center,#000 67%,rgba(0,0,0,.82) 83%,transparent 100%)}
 .food-slide::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
 .food-slide.light::after{background:linear-gradient(180deg,transparent 44%,rgba(242,104,28,.05) 60%,rgba(242,104,28,.38) 82%,rgba(255,255,255,.96) 100%)}
 .food-slide.dark::after{background:linear-gradient(180deg,transparent 44%,rgba(74,16,28,.08) 62%,rgba(74,16,28,.65) 84%,#000 100%)}
-.food-quote{position:relative;z-index:1;margin:0!important;font-family:'Chakra Petch',system-ui,sans-serif;font-size:22px!important;line-height:1.2!important;font-weight:700;letter-spacing:.01em;text-shadow:0 1px 12px rgba(0,0,0,.28)}
+.food-quote{position:relative;z-index:1;margin:0!important;font-family:'Outfit',system-ui,sans-serif;font-size:24px!important;line-height:1.2!important;font-weight:500;letter-spacing:.01em;text-shadow:0 1px 12px rgba(0,0,0,.35)}
 .food-slide.light .food-quote{color:#fff}
 .food-slide.dark .food-quote{color:#fff}
 .slide>*{position:relative;z-index:2}
@@ -438,7 +440,7 @@ body.home #home>.hero::after{
   .bar nav svg{display:none}
   .bar nav button,.bar nav button.on{flex:none;height:28px;padding:0 10px;font-size:14px;line-height:21px;color:var(--ink)}
   .bar nav button.on{background:var(--a);color:var(--on)}
-  .bar nav button[data-p=scan]{height:34px;padding:0 20px;border-radius:8px;background:var(--a);color:var(--on)}
+  .bar nav button[data-p=scan]{height:36px;padding:0 22px;border-radius:8px;background:var(--a);color:var(--on)}
 
   .hero{height:380px}
   .slide i{top:110px;font-size:200px}

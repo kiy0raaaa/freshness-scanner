@@ -44,6 +44,7 @@ const READING_FACTORS = [
 export default function HomePage({ hidden = false }) {
   const [index, setIndex] = useState(0);
   const [touchStart, setTouchStart] = useState(null);
+  const [timerReset, setTimerReset] = useState(0);
   const dark = document.documentElement.dataset.theme === "dark";
   const totalSlides = SCALE_GUIDE.length + FOOD_QUOTES.length;
 
@@ -53,15 +54,22 @@ export default function HomePage({ hidden = false }) {
       setIndex((i) => (i + 1) % totalSlides);
     }, SLIDE_INTERVAL);
     return () => clearInterval(timer);
-  }, [hidden, totalSlides]);
+  }, [hidden, index, timerReset, totalSlides]);
 
-  const changeSlide = (next) => setIndex((next + totalSlides) % totalSlides);
+  const resetAutoplay = () => setTimerReset((value) => value + 1);
+  const changeSlide = (next) => {
+    setIndex((next + totalSlides) % totalSlides);
+    resetAutoplay();
+  };
 
   return (
     <section id="home" hidden={hidden}>
       <div
         className="hero cut"
-        onPointerDown={(event) => setTouchStart(event.clientX)}
+        onPointerDown={(event) => {
+          setTouchStart(event.clientX);
+          resetAutoplay();
+        }}
         onPointerUp={(event) => {
           if (touchStart === null) return;
           const delta = event.clientX - touchStart;
