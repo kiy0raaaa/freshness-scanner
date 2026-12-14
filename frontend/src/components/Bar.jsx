@@ -1,5 +1,6 @@
 // src/components/Bar.jsx
 // Bilah atas janganBasi!: logo pisau+ikan, tombol tema, dan navigasi 5 tab.
+import { useState } from "react";
 
 const NAV = [
   {
@@ -45,8 +46,9 @@ function Logo() {
 }
 
 export default function Bar({ tab, onTabChange, dark, onToggleTheme }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <div className="bar">
+    <div className={`bar${menuOpen ? " nav-open" : ""}`}>
       <header>
         <h1>
           <Logo />
@@ -69,6 +71,18 @@ export default function Bar({ tab, onTabChange, dark, onToggleTheme }) {
         </button>
       </header>
 
+      <button
+        type="button"
+        className="menu-toggle"
+        aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((open) => !open)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 6h18M3 12h18M3 18h18" />
+        </svg>
+      </button>
+
       <nav aria-label="Navigasi utama">
         {NAV.map((item) => {
           const active = tab === item.id;
@@ -79,7 +93,10 @@ export default function Bar({ tab, onTabChange, dark, onToggleTheme }) {
               data-p={item.id}
               className={active ? "on" : ""}
               aria-current={active ? "page" : undefined}
-              onClick={() => onTabChange(item.id)}
+              onClick={() => {
+                onTabChange(item.id);
+                setMenuOpen(false);
+              }}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 {item.extra}

@@ -173,35 +173,39 @@ export default function ScanPage({
 
   return (
     <section id="scan" hidden={hidden}>
-      <CameraCapture
-        active={active}
-        calibration={calibration}
-        loading={loading}
-        serverStatus={serverStatus}
-        lastFeedback={lastFeedback}
-        onTriggerScan={handleTriggerScan}
-        onTriggerBarcode={handleTriggerBarcode}
-        onAlert={(msg) => notify?.(msg, "err")}
-      />
+      <div className="scan-camera-section">
+        <CameraCapture
+          active={active}
+          calibration={calibration}
+          loading={loading}
+          serverStatus={serverStatus}
+          lastFeedback={lastFeedback}
+          onTriggerScan={handleTriggerScan}
+          onTriggerBarcode={handleTriggerBarcode}
+          onAlert={(msg) => notify?.(msg, "err")}
+        />
+      </div>
 
-      <div className="prev">
-        <figure>
-          <div id="photo">
-            {lastScan?.thumb ? (
-              <img src={lastScan.thumb} alt="Kertas indikator terkunci" />
-            ) : (
-              <span aria-hidden="true">🧪</span>
-            )}
-          </div>
-          <figcaption>Kertas indikator</figcaption>
-        </figure>
+      <section className="scan-info-section" aria-label="Informasi hasil pemindaian">
+        <div className="prev">
+          <figure>
+            <div id="photo">
+              {lastScan?.thumb ? (
+                <img src={lastScan.thumb} alt="Kertas indikator terkunci" />
+              ) : (
+                <span aria-hidden="true">🧪</span>
+              )}
+            </div>
+            <figcaption>Kertas indikator</figcaption>
+          </figure>
 
-        <div className="prev-data">
-          <div id="result" aria-live="polite">
-            <ResultCard data={lastScan?.result || null} calibration={calibration} />
+          <div className="prev-data">
+            <div id="result" aria-live="polite">
+              <ResultCard data={lastScan?.result || null} calibration={calibration} />
+            </div>
           </div>
         </div>
-      </div>
+      </section>
     </section>
   );
 }
