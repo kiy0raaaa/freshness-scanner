@@ -422,9 +422,9 @@ body.home #home>.hero::after{
 .scan-info-section{flex:none;min-width:0}
 
 /* Landscape ponsel: kamera di kiri, info di kanan, navigasi lewat hamburger. */
-@media(max-width:799px) and (orientation:landscape){
+@media(orientation:landscape) and (max-height:600px) and (pointer:coarse){
   .scanning main{position:relative;inset:auto;display:block;overflow:visible;min-height:calc(100dvh - var(--bar-h));padding:10px 12px 24px}
-  .scanning #scan{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(230px,.85fr);align-items:start;gap:14px;min-height:0;overflow:visible}
+  .scanning #scan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px;min-height:0;overflow:visible}
   .scanning #scan .scan-camera-section{grid-column:1;grid-row:1;display:flex;min-height:0;height:calc(100dvh - var(--bar-h) - 28px);max-height:72dvh;gap:8px}
   .scanning #scan .view{flex:1;width:100%;height:auto;min-height:180px}
   .scanning #scan #status{flex:none}
