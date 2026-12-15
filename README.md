@@ -23,6 +23,9 @@ freshness-scanner/
 │   ├── main.py                # FastAPI: /health, /api/calibration, /api/scan
 │   ├── indicator_gate.py      # Gerbang Tahap B (CIELAB, segmentasi, WB, veto kulit/wajah, ArUco)
 │   ├── calibration.json       # Tabel tangga warna, batas kelas, & ambang gerbang (dari CSV)
+│   ├── v9_reference.npz       # Referensi domain/klasifikasi yang dibangun dari dataset v9
+│   ├── data/
+│   │   └── dataset_gabungan_ayam_sapi_cumi_ikan_udang_upgraded_v9.csv
 │   ├── predict.py             # CLI prediksi 1 foto via IndicatorGate
 │   ├── requirements.txt       # Dependensi ter-pin (==)
 │   ├── requirements-dev.txt
@@ -37,6 +40,7 @@ freshness-scanner/
 │       └── components/        # Bar, HomePage, ScanPage, CameraCapture, ResultCard, HistPage, TutorialPage, SettingsPage, Toast
 ├── tools/
 │   ├── calibrate.py           # Kalibrasi CSV -> backend/calibration.json (+ LOO & isotonic TVB-N)
+│   ├── build_domain_reference.py # Bangun referensi model .npz dari dataset terbaru
 │   └── make_marker_sheet.py   # Generator lembar penanda cetak ArUco A4 (PNG + PDF 100%)
 └── assets/                    # marker_sheet_a4.png & marker_sheet_a4.pdf
 ```
@@ -45,10 +49,11 @@ freshness-scanner/
 
 ## Kalibrasi CSV → `backend/calibration.json`
 
-Untuk memperbarui kalibrasi dari CSV kertas indikator milik sendiri:
+Kalibrasi default memakai `backend/data/dataset_gabungan_ayam_sapi_cumi_ikan_udang_upgraded_v9.csv`. Untuk memperbarui kalibrasi setelah dataset itu diganti:
 
 ```powershell
-backend\.venv\Scripts\python.exe tools\calibrate.py --csv path\ke\kalibrasi.csv --out backend\calibration.json
+backend\.venv\Scripts\python.exe tools\calibrate.py
+backend\.venv\Scripts\python.exe tools\build_domain_reference.py
 ```
 
 Skrip ini membuang pencilan (`> 3 × MAD`), menghitung median `L* a* b* C* h°`, mengoptimalkan batas kelas di ruang `u`, melaporkan akurasi *leave-one-out*, matriks konfusi, jarak `ΔE*ab` antar kelas bersebelahan, regresi isotonik `u → TVB-N` (bila ada), serta tabel `sisa_waktu_jam` bila CSV memuat kolom waktu dan suhu simpan. Jika chroma CSV di bawah ambang atau ada kelas yang hilang, bagian terkait otomatis ditandai `source: "default-literature"`.

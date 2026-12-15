@@ -39,7 +39,7 @@ from datetime import datetime, timezone
 # ---------------------------------------------------------------------------
 # Konstanta default (semuanya akan di-overwrite oleh hasil kalibrasi bila data cukup)
 # ---------------------------------------------------------------------------
-DEFAULT_CSV = "backend/data/dataset_gabungan_ayam_sapi_cumi_ikan_udang_final.csv"
+DEFAULT_CSV = "backend/data/dataset_gabungan_ayam_sapi_cumi_ikan_udang_upgraded_v9.csv"
 DEFAULT_OUT = "backend/calibration.json"
 DEFAULT_SCALE_MAP = "Segar=5,Cukup Segar=4,Mulai Menurun=3,Basi=1"
 
@@ -583,7 +583,9 @@ def main():
     max_std_ab = round(max(std_by_class), 2)
 
     # --- tangga, batas, validasi ---
-    order = sorted(scale_map.values())          # skala menaik; pada data ini u juga menaik
+    # Hanya kelas yang benar-benar ada di CSV yang dapat dievaluasi. Kelas yang
+    # tidak ada tetap ditandai missing dan akan diisi palet literatur jika perlu.
+    order = sorted(ladder)                      # skala menaik; pada data ini u juga menaik
     bounds, acc_bounds = optimize_boundaries(kept, order, ladder)
     loo_correct, loo_adj, total, conf = loo_evaluate(kept, order)
 
@@ -610,7 +612,7 @@ def main():
     print(f"  akurasi +/- 1 tingkat (LOO)      : {loo_correct + loo_adj}/{total} = "
           f"{100.0 * (loo_correct + loo_adj) / total:.1f}%")
     print("  matriks konfusi (baris=asli, kolom=prediksi):")
-    allk = sorted(scale_map.values())
+    allk = order
     print("        " + "".join(f"{k:>6d}" for k in allk))
     for k in allk:
         print(f"  {k:>4d}  " + "".join(f"{conf[k][p]:6d}" for p in allk))
@@ -653,7 +655,8 @@ def main():
         for label, by_temp in sisa_waktu.items():
             print(f"  {label:16s} {by_temp}")
 
-    missing_classes = [k for k in range(1, 6) if k not in set(scale_map.values())]
+    observed_scales = set(ladder)
+    missing_classes = [k for k in range(1, 6) if k not in observed_scales]
     low_sample = sorted(l for l, st in stats.items() if st["n"] < 10)
     if missing_classes:
         print(f"[info] Skala {missing_classes} tidak ada di CSV (ditutup palet literatur bila ladder_source=literature).")

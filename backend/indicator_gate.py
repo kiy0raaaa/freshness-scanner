@@ -73,16 +73,18 @@ MARKER_CORE_SLICE = (139, 211)  # ROI inti 60 % (72x72 px)
 
 _CASCADE_PATH = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
 
-# --- Konstanta domain v8 & multi-patch ROI (dengan asal angka) --------------
-V8_NPZ_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v8_reference.npz")
-V8_DATASET_PATH = os.path.join(
+# --- Konstanta domain v9 & multi-patch ROI (dengan asal angka) --------------
+V9_NPZ_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v9_reference.npz")
+V9_DATASET_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "data",
-    "dataset_gabungan_ayam_sapi_cumi_ikan_udang_upgraded_v8.csv",
+    "dataset_gabungan_ayam_sapi_cumi_ikan_udang_upgraded_v9.csv",
 )
-# Margin 2.0x terhadap p99 jarak Lab LOO v8 (6.20 * 2.0 = 12.40 > maks LOO 11.82)
-# sehingga 0/3995 baris v8 ditandai OOD, sementara kayu/tutup/barcode tetap di luar domain.
+# Margin 2.0x terhadap p99 jarak Lab LOO v9; toleransi ini mengikuti variasi dataset terbaru.
 OOD_LOO_MARGIN = 2.0
+# Alias kompatibilitas untuk pemanggil lama.
+V8_NPZ_PATH = V9_NPZ_PATH
+V8_DATASET_PATH = V9_DATASET_PATH
 PATCH_SIZE_PX = 24          # ukuran patch 24x24 px di sekitar area kertas/crosshair
 PATCH_MAJORITY_MIN = 0.50   # tolak hanya jika mayoritas (>50%) patch OOD
 GLARE_V_MIN = 0.85          # piksel kilap/kondensasi: V > 0.85 dan S < 0.15
@@ -703,9 +705,9 @@ class IndicatorGate:
 
 
 class V8DomainModel:
-    """Model domain & klasifikasi berbasis dataset v8 (3.995 baris)."""
+    """Model domain & klasifikasi berbasis dataset v9."""
 
-    def __init__(self, csv_path: str = V8_DATASET_PATH, npz_path: str = V8_NPZ_PATH):
+    def __init__(self, csv_path: str = V9_DATASET_PATH, npz_path: str = V9_NPZ_PATH):
         self.csv_path = csv_path
         self.npz_path = npz_path
 
@@ -782,7 +784,7 @@ class V8DomainModel:
             self.rf_clf = None
 
         logger.debug(
-            "V8DomainModel loaded: n=%d, loo_p99=%.2f, ood_thresh=%.2f",
+            "V9DomainModel loaded: n=%d, loo_p99=%.2f, ood_thresh=%.2f",
             self.n_rows,
             self.loo_p99,
             self.ood_lab_threshold,
@@ -791,7 +793,7 @@ class V8DomainModel:
     def check_ood(
         self, L: float, a: float, b: float, s_norm: Optional[float] = None
     ) -> Tuple[bool, float, str]:
-        """Periksa apakah titik Lab berada di luar domain v8.
+        """Periksa apakah titik Lab berada di luar domain v9.
         Mengembalikan (is_ood, knn_dist, reason).
         """
         if self.nn_domain is not None:
@@ -854,10 +856,10 @@ _V8_MODEL: Optional[V8DomainModel] = None
 
 
 def get_v8_model() -> Optional[V8DomainModel]:
-    """Muat V8DomainModel secara lazy dari .npz atau CSV v8."""
+    """Muat model domain berbasis dataset terbaru secara lazy dari .npz atau CSV."""
     global _V8_MODEL
-    if _V8_MODEL is None and (os.path.isfile(V8_NPZ_PATH) or os.path.isfile(V8_DATASET_PATH)):
-        _V8_MODEL = V8DomainModel(V8_DATASET_PATH, V8_NPZ_PATH)
+    if _V8_MODEL is None and (os.path.isfile(V9_NPZ_PATH) or os.path.isfile(V9_DATASET_PATH)):
+        _V8_MODEL = V8DomainModel(V9_DATASET_PATH, V9_NPZ_PATH)
     return _V8_MODEL
 
 
